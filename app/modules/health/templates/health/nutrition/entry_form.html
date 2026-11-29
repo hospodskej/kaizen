@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, seg, errors_all with context %}
+{% from "_hud.html" import panel %}
+{% set tab = "day" %}
+{% block content %}
+{% include "health/nutrition/_tabs.html" %}
+<div class="stack">
+  {% call panel("ME", entry.food.label, meta=(entry.kcal|num ~ " kcal")) %}
+    <form class="form portion" method="post" action="/nutrition/entries/{{ entry.id }}"
+      data-portion data-kcal="{{ entry.kcal_100g }}" data-p="{{ entry.protein_100g }}" data-c="{{ entry.carbs_100g }}" data-f="{{ entry.fat_100g }}">
+      {{ csrf() }}
+      {{ errors_all(errors) }}
+      <div class="portion__grams">
+        <input class="input input--big" type="number" name="grams" value="{{ '%g'|format(entry.grams) }}" min="1" max="5000" step="any" inputmode="decimal" required aria-label="Grams" data-grams>
+        <span class="portion__unit">g</span>
+      </div>
+      <div class="portion__preview mono" data-preview>
+        <span><b data-out="kcal">—</b> kcal</span><span>P <b data-out="p">—</b></span><span>C <b data-out="c">—</b></span><span>F <b data-out="f">—</b></span>
+      </div>
+      {{ seg("meal_type", meal_types|map(attribute="value")|map("pair_title")|list, entry.meal_type.value if entry.meal_type.value is defined else entry.meal_type) }}
+      <div class="form-row">
+        <label class="field"><span class="field__label">When</span>
+          <input class="input" type="datetime-local" name="eaten_at" value="{{ eaten_at }}" required></label>
+        <label class="field"><span class="field__label">Note</span>
+          <input class="input" name="note" maxlength="200" value="{{ entry.note or '' }}" autocomplete="off"></label>
+      </div>
+      <p class="small-print dim">Macros use the food's values at logging time ({{ entry.kcal_100g|num }} kcal / 100 g).</p>
+      <button class="btn btn--block" type="submit">Save</button>
+    </form>
+    <form method="post" action="/nutrition/entries/{{ entry.id }}/delete" class="form form--top" data-confirm="Delete this entry?">
+      {{ csrf() }}
+      <button class="btn btn--danger btn--block" type="submit">Delete entry</button>
+    </form>
+  {% endcall %}
+</div>
+{% endblock %}

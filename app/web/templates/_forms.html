@@ -1,0 +1,61 @@
+{# Form field macros. `values` and `errors` are dicts keyed by field name. #}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">{%- endmacro %}
+
+{% macro errors_all(errors) -%}
+{% if errors and errors.get("__all__") %}<div class="flash flash--error" role="alert">{{ errors["__all__"] }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro field(name, label, values={}, errors={}, type="text", hint="", required=false, step=None, min=None, max=None, inputmode=None, placeholder="", autocomplete="off", maxlength=None, cls="", autofocus=false) -%}
+{% set v = values.get(name) if values else None %}
+<label class="field {{ cls }}">
+  <span class="field__label">{{ label }}</span>
+  <input class="input" name="{{ name }}" type="{{ type }}"
+    {%- if v is not none %} value="{{ ('%g'|format(v)) if v is number and v is not sameas true and v is not sameas false else v }}"{% endif %}
+    {%- if required %} required{% endif %}
+    {%- if step %} step="{{ step }}"{% endif %}
+    {%- if min is not none %} min="{{ min }}"{% endif %}
+    {%- if max is not none %} max="{{ max }}"{% endif %}
+    {%- if inputmode %} inputmode="{{ inputmode }}"{% endif %}
+    {%- if maxlength %} maxlength="{{ maxlength }}"{% endif %}
+    {%- if placeholder %} placeholder="{{ placeholder }}"{% endif %}
+    {%- if autofocus %} autofocus{% endif %}
+    autocomplete="{{ autocomplete }}"
+    {%- if errors.get(name) %} aria-invalid="true"{% endif %}>
+  {% if errors.get(name) %}<span class="field__error">{{ errors[name] }}</span>{% elif hint %}<span class="field__hint">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro textarea(name, label, values={}, errors={}, maxlength=500) -%}
+<label class="field">
+  <span class="field__label">{{ label }}</span>
+  <textarea class="textarea" name="{{ name }}" maxlength="{{ maxlength }}">{{ values.get(name) or "" }}</textarea>
+  {% if errors.get(name) %}<span class="field__error">{{ errors[name] }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro seg(name, options, selected, label="") -%}
+{# options: list of (value, text) #}
+<fieldset class="field seg-field">
+  {% if label %}<legend class="field__label">{{ label }}</legend>{% endif %}
+  <div class="seg">
+    {% for value, text in options %}
+    <input type="radio" id="{{ name }}-{{ value }}" name="{{ name }}" value="{{ value }}"{% if value == selected %} checked{% endif %}>
+    <label for="{{ name }}-{{ value }}">{{ text }}</label>
+    {% endfor %}
+  </div>
+</fieldset>
+{%- endmacro %}
+
+{% macro select(name, label, options, selected=None, errors={}, blank=None) -%}
+<label class="field">
+  <span class="field__label">{{ label }}</span>
+  <select class="select" name="{{ name }}">
+    {% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}
+    {% for value, text in options %}
+    <option value="{{ value }}"{% if (value|string) == (selected|string) %} selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+  {% if errors.get(name) %}<span class="field__error">{{ errors[name] }}</span>{% endif %}
+</label>
+{%- endmacro %}

@@ -10,6 +10,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import Settings, get_settings
 from app.core import clock
+from app.core.errors import DomainError, NotFound
 from app.db import make_engine
 from app.security.deps import (
     CsrfError,
@@ -19,7 +20,7 @@ from app.security.deps import (
     verify_csrf,
 )
 from app.security.headers import SecurityHeadersMiddleware
-from app.web.responses import is_htmx
+from app.web.responses import is_htmx, render
 from app.web.templates import STATIC_DIR
 
 
@@ -62,15 +63,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def _csrf_failed(_request: Request, _exc: CsrfError) -> Response:
         return PlainTextResponse("CSRF check failed. Reload the page and try again.", 403)
 
+    @app.exception_handler(NotFound)
+    def _not_found(request: Request, exc: NotFound) -> Response:
+        return render(
+            request, "error.html", {"status": 404, "message": exc.message}, status_code=404
+        )
+
+    @app.exception_handler(DomainError)
+    def _domain_error(request: Request, exc: DomainError) -> Response:
+        return render(
+            request, "error.html", {"status": 400, "message": exc.message}, status_code=400
+        )
+
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> PlainTextResponse:
         return PlainTextResponse("ok")
 
     from app.modules.dashboard.routes import router as dashboard_router
+    from app.modules.health.routes.nutrition import router as nutrition_router
     from app.security.routes import router as security_router
 
     app.include_router(security_router)
     app.include_router(dashboard_router)
+    app.include_router(nutrition_router)
     return app
 
 

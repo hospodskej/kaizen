@@ -10,7 +10,7 @@
     if (!canvas || !dataEl || !window.Chart || canvas.dataset.ready) return;
     canvas.dataset.ready = "1";
     const d = JSON.parse(dataEl.textContent);
-    const amber = css("--amber");
+    const amber = css("--accent");
     const dim = css("--dim");
     const line = css("--line");
     const mono = css("--f-mono");
@@ -21,7 +21,7 @@
         datasets: [
           {
             label: "7-day avg", data: d.avg, borderColor: amber, borderWidth: 2,
-            pointRadius: 0, tension: 0.35, fill: { target: "start", above: "rgba(255,178,36,0.06)" },
+            pointRadius: 0, tension: 0.35, fill: { target: "start", above: "rgba(47,180,255,0.07)" },
           },
           {
             label: "Weigh-in", data: d.values, borderColor: "transparent", showLine: false,
@@ -35,7 +35,7 @@
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: "#0a0c0b", borderColor: amber, borderWidth: 1, cornerRadius: 0,
+            backgroundColor: "#06090d", borderColor: amber, borderWidth: 1, cornerRadius: 0,
             titleFont: { family: mono }, bodyFont: { family: mono },
             callbacks: { label: (c) => (c.parsed.y == null ? null : `${c.dataset.label}: ${c.parsed.y.toFixed(1)} kg`) },
           },
@@ -91,15 +91,42 @@
     // Fragmented light: short arc streaks drifting at different radii and speeds.
     const streaks = Array.from({ length: 70 }, () => ({
       r: 0.5 + rnd() * 0.42, a: rnd() * TAU, len: 0.03 + rnd() * 0.22, s: (rnd() - 0.5) * 0.3,
-      w: 0.6 + rnd() * 2.2, al: 0.12 + rnd() * 0.45, tw: rnd() * TAU,
+      w: 0.6 + rnd() * 2.2, al: 0.12 + rnd() * 0.45, tw: rnd() * TAU, ion: rnd() < 0.25,
     }));
+    // Lightning: short-lived jagged discharges from the hub towards the rings.
+    const bolts = [];
+    let nextBolt = 1.5;
+    function makeBolt(s) {
+      const a = Math.random() * TAU;
+      const r1 = 0.12 + Math.random() * 0.1, r2 = 0.55 + Math.random() * 0.35;
+      let pts = [[Math.cos(a) * r1, Math.sin(a) * r1], [Math.cos(a) * r2, Math.sin(a) * r2]];
+      for (let level = 0, disp = 0.14; level < 5; level++, disp *= 0.55) {
+        const next = [pts[0]];
+        for (let i = 1; i < pts.length; i++) {
+          const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+          const nx = -(y1 - y0), ny = x1 - x0, off = (Math.random() - 0.5) * disp;
+          next.push([(x0 + x1) / 2 + nx * off, (y0 + y1) / 2 + ny * off], pts[i]);
+        }
+        pts = next;
+      }
+      // An occasional fork
+      const fork = Math.random() < 0.6 ? pts.slice(Math.floor(pts.length * 0.4)).map(([x, y], i) => [x + i * 0.004 * Math.cos(a + 1.2), y + i * 0.004 * Math.sin(a + 1.2)]) : null;
+      bolts.push({ pts, fork, t0: s, life: 0.16 + Math.random() * 0.14, red: alert && Math.random() < 0.3 });
+    }
+    function strokePath(pts) {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(cx + x * R, cy + y * R) : ctx.moveTo(cx + x * R, cy + y * R)));
+      ctx.stroke();
+    }
     const pulses = [];
     let lastPulse = 0;
 
-    const AMB = "255,178,36";
-    const GOLD = "255,214,128";
-    const CYAN = "86,196,214";
-    const RED = "255,91,74";
+    // Electric palette: azure, white-hot cores, violet ionisation.
+    const AMB = "47,180,255";
+    const GOLD = "190,236,255";
+    const CYAN = "120,170,255";
+    const ION = "143,123,255";
+    const RED = "255,90,95";
     let W = 0, H = 0, R = 0, cx = 0, cy = 0;
 
     function resize() {
@@ -123,7 +150,7 @@
       if (!R) return;
 
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.75);
-      glow.addColorStop(0, `rgba(${alert ? "255,140,60" : AMB},0.20)`);
+      glow.addColorStop(0, `rgba(${AMB},0.22)`);
       glow.addColorStop(0.5, `rgba(${AMB},0.05)`);
       glow.addColorStop(1, `rgba(${AMB},0)`);
       ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
@@ -156,7 +183,7 @@
         const al = k.al * (0.6 + 0.4 * Math.sin(s * 0.9 + k.tw));
         ctx.strokeStyle = `rgba(${AMB},${al * 0.25})`; ctx.lineWidth = k.w * 3;
         ctx.beginPath(); ctx.arc(cx, cy, R * k.r, a, a + k.len); ctx.stroke();
-        ctx.strokeStyle = `rgba(${GOLD},${al})`; ctx.lineWidth = k.w;
+        ctx.strokeStyle = `rgba(${k.ion ? ION : GOLD},${al})`; ctx.lineWidth = k.w;
         ctx.beginPath(); ctx.arc(cx, cy, R * k.r, a, a + k.len); ctx.stroke();
       });
       // Dotted ring
@@ -224,10 +251,28 @@
         ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill();
       }
 
+      // Lightning discharges
+      if (!reduce && s > nextBolt) { makeBolt(s); if (Math.random() < 0.35) makeBolt(s); nextBolt = s + 1.2 + Math.random() * 3.2; }
+      for (let k = bolts.length - 1; k >= 0; k--) {
+        const b = bolts[k];
+        const q = (s - b.t0) / b.life;
+        if (q >= 1) { bolts.splice(k, 1); continue; }
+        const flick = (1 - q) * (0.7 + 0.3 * Math.random());
+        const col = b.red ? RED : AMB;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = `rgba(${col},${0.18 * flick})`; ctx.lineWidth = 7; strokePath(b.pts);
+        ctx.strokeStyle = `rgba(${b.red ? RED : ION},${0.35 * flick})`; ctx.lineWidth = 3; strokePath(b.pts);
+        ctx.strokeStyle = `rgba(240,250,255,${0.95 * flick})`; ctx.lineWidth = 1.1; strokePath(b.pts);
+        if (b.fork) { ctx.strokeStyle = `rgba(${GOLD},${0.5 * flick})`; ctx.lineWidth = 0.8; strokePath(b.fork); }
+        const flash = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.5);
+        flash.addColorStop(0, `rgba(${AMB},${0.12 * flick})`); flash.addColorStop(1, `rgba(${AMB},0)`);
+        ctx.fillStyle = flash; ctx.fillRect(0, 0, W, H);
+      }
+
       // Hub
       const beat = 1 + 0.08 * Math.sin(s * 2.4);
       const hub = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.16 * beat);
-      hub.addColorStop(0, "rgba(255,246,220,0.9)");
+      hub.addColorStop(0, "rgba(240,250,255,0.95)");
       hub.addColorStop(0.25, `rgba(${GOLD},0.55)`);
       hub.addColorStop(1, `rgba(${AMB},0)`);
       ctx.fillStyle = hub; ctx.beginPath(); ctx.arc(cx, cy, R * 0.16 * beat, 0, TAU); ctx.fill();
@@ -265,8 +310,90 @@
     window.setInterval(tick, 15000);
   }
 
+  /* ---- Forms ---- */
+  const fmt = (v, d = 0) => (Number.isFinite(v) ? v.toFixed(d) : "—");
+
+  function portion(form) {
+    if (form.dataset.ready) return;
+    form.dataset.ready = "1";
+    const per = { kcal: +form.dataset.kcal, p: +form.dataset.p, c: +form.dataset.c, f: +form.dataset.f };
+    const grams = form.querySelector("[data-grams]");
+    const out = (k) => form.querySelector(`[data-out="${k}"]`);
+    const update = () => {
+      const g = parseFloat(grams.value);
+      out("kcal").textContent = fmt((per.kcal * g) / 100);
+      out("p").textContent = fmt((per.p * g) / 100, 1);
+      out("c").textContent = fmt((per.c * g) / 100, 1);
+      out("f").textContent = fmt((per.f * g) / 100, 1);
+    };
+    grams.addEventListener("input", update);
+    form.querySelectorAll("[data-set-grams]").forEach((b) =>
+      b.addEventListener("click", () => { grams.value = b.dataset.setGrams; update(); grams.focus(); }));
+    update();
+    if (form.closest("#portion")) {
+      form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      grams.focus({ preventScroll: true });
+      grams.select();
+    }
+  }
+
+  function macroCalc(form) {
+    if (form.dataset.ready) return;
+    form.dataset.ready = "1";
+    const out = form.querySelector("[data-macro-sum]");
+    const val = (n) => parseFloat(form.querySelector(`[name="${n}"]`).value) || 0;
+    const update = () => {
+      const sum = val("protein_g") * 4 + val("carbs_g") * 4 + val("fat_g") * 9;
+      const diff = sum - val("kcal");
+      out.textContent = `Macros add up to ${fmt(sum)} kcal (${diff >= 0 ? "+" : "−"}${fmt(Math.abs(diff))} vs target)`;
+    };
+    form.addEventListener("input", update);
+    update();
+  }
+
+  // Confirm dangerous submits
+  document.addEventListener("submit", (e) => {
+    const msg = e.target.dataset && e.target.dataset.confirm;
+    if (msg && !window.confirm(msg)) e.preventDefault();
+  });
+
+  // Collapse the picker once a food is chosen; reopen on typing or "other food".
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (e.detail.target.id === "portion") e.detail.target.closest(".logger")?.classList.add("has-pick");
+  });
+  document.addEventListener("input", (e) => {
+    if (e.target.matches(".logger input[name=q]")) e.target.closest(".logger").classList.remove("has-pick");
+  });
+  document.addEventListener("click", (e) => {
+    const again = e.target.closest("[data-picker-again]");
+    if (!again) return;
+    const logger = again.closest(".logger");
+    logger.classList.remove("has-pick");
+    logger.querySelector("#portion").innerHTML = "";
+    logger.querySelector("input[name=q]").focus();
+  });
+
+  // Highlight the picked food
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-food-pick]");
+    if (!btn) return;
+    document.querySelectorAll("[data-food-pick].is-picked").forEach((b) => b.classList.remove("is-picked"));
+    btn.classList.add("is-picked");
+  });
+
+  // Picker results need the day/return context of the logger they belong to.
+  document.addEventListener("htmx:configRequest", (e) => {
+    const picker = document.getElementById("food-results");
+    if (picker && e.detail.path.includes("/portion")) {
+      e.detail.parameters.day = picker.dataset.day;
+      e.detail.parameters.return_to = picker.dataset.return;
+    }
+  });
+
   function init(root) {
     massChart(root);
+    root.querySelectorAll("[data-portion]").forEach(portion);
+    root.querySelectorAll("[data-macro-calc]").forEach(macroCalc);
     root.querySelectorAll("[data-core]").forEach(core);
   }
 

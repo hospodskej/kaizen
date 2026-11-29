@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_hud.html" import panel %}
+{% block content %}
+<div class="logpage">
+  {% call panel("01", "Meal", meta="search · pick · log", id="meal") %}
+    {% include "health/nutrition/_meal_logger.html" %}
+  {% endcall %}
+</div>
+{% endblock %}

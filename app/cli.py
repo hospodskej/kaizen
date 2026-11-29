@@ -60,7 +60,12 @@ def cmd_user_passwd(args: argparse.Namespace) -> int:
 
 def cmd_init(args: argparse.Namespace) -> int:
     """Idempotent first-run setup: food library, optional demo data, first user."""
+    from app.modules.health.seed import seed_food_library
+
     with _session() as db:
+        added = seed_food_library(db)
+        if added:
+            print(f"Food library: added {added} foods.")
         if auth.count_users(db) == 0:
             if sys.stdin.isatty() or os.environ.get("KAIZEN_NEW_PASSWORD"):
                 username = os.environ.get("KAIZEN_NEW_USERNAME") or input("Create user. Username: ")
@@ -72,6 +77,13 @@ def cmd_init(args: argparse.Namespace) -> int:
                 print(f"Created user {username.strip().lower()!r}.")
             else:
                 print("No user yet. Create one with: kaizen user create <username>")
+                return 0
+        if args.demo_if_empty:
+            from app.seed.demo import load_demo_if_empty
+
+            msg = load_demo_if_empty(db)
+            if msg:
+                print(msg)
     return 0
 
 
