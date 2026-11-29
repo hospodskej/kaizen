@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_hud.html" import panel %}
+{% block content %}
+{% include "planner/_tabs.html" %}
+<div class="cols cols--plan">
+  {% call panel("01", "New task", meta=("%d done this week"|format(done_7d))) %}
+    {% include "planner/_quick_task.html" %}
+  {% endcall %}
+  <div class="filters">
+    <a class="jumpchip{% if not category %} is-active{% endif %}" href="/plan">All</a>
+    {% for value, label in categories %}<a class="jumpchip{% if category and category.value == value %} is-active{% endif %}" href="/plan?category={{ value }}">{{ label }}</a>{% endfor %}
+  </div>
+</div>
+{% for g in groups %}
+<section class="tgroup tgroup--{{ g.key }}">
+  <h2 class="subhead">{{ g.label }} <span class="dim">· {{ g.tasks|length }}</span></h2>
+  <ul class="tasks">
+    {% for t in g.tasks %}{% include "planner/_task_row.html" %}{% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="empty">Nothing open{% if category %} in {{ category.value }}{% endif %}. Enjoy it.</p>
+{% endfor %}
+{% if done_recent %}
+<details class="tgroup tgroup--done">
+  <summary class="subhead">Recently done <span class="dim">· {{ done_recent|length }}</span></summary>
+  <ul class="tasks">
+    {% for t in done_recent %}{% include "planner/_task_row.html" %}{% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endblock %}

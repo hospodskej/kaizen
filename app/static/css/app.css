@@ -816,3 +816,61 @@ code { font-family: var(--f-mono); font-size: 0.85em; color: var(--accent-2); }
   .logpage { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .jump { top: 4rem; }
 }
+
+/* ==========================================================================
+   Planner
+   ========================================================================== */
+.quicktask__input { font-family: var(--f-body); font-size: 1.0625rem; }
+.quicktask__row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.quicktask__date .input { min-width: 0; }
+.filters { display: flex; gap: 0.4rem; flex-wrap: wrap; align-content: start; }
+.jumpchip {
+  padding: 0.55rem 1rem; border: 1px solid var(--line-2); border-radius: 1.25rem;
+  font: 600 0.625rem/1 var(--f-display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-2);
+}
+.jumpchip.is-active, .jumpchip:hover { border-color: var(--accent); color: var(--accent); }
+.tgroup { margin-top: var(--gap); }
+.tgroup--overdue .subhead { color: var(--bad); }
+.tgroup--today .subhead { color: var(--warn); }
+.tgroup--done summary { cursor: pointer; list-style: none; }
+.tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.task {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0.75rem; align-items: center;
+  padding: 0.5rem 0.75rem; background: rgba(9, 15, 22, 0.85); min-height: 3.5rem;
+}
+.task__main { display: grid; gap: 0.15rem; min-width: 0; }
+.task__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task__meta { font-size: 0.6875rem; color: var(--dim); }
+.task__t { font-size: 0.6875rem; color: var(--text-2); min-width: 3.6em; text-align: right; }
+.task.is-today .task__t { color: var(--warn); }
+.task.is-overdue { background: linear-gradient(90deg, var(--bad-wash), rgba(9, 15, 22, 0.85) 60%); }
+.task.is-overdue .task__t { color: var(--bad); font-weight: 600; }
+.task.is-done .task__title { color: var(--dim); text-decoration: line-through; }
+.task .chip { display: none; }
+
+.goalgrid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap); }
+.goalgrid--muted { opacity: 0.7; }
+.goalcard { padding: 1rem var(--pad); border: 1px solid var(--holo); background: rgba(9, 15, 22, 0.72); display: grid; gap: 0.45rem; }
+.goalcard .goal__title:hover { color: var(--accent); }
+.goal__pacebar { position: relative; height: 0.4rem; margin-top: -0.2rem; }
+.goal__pacebar svg { width: 100%; height: 0.4rem; display: block; }
+.goal__pacebar rect { fill: var(--text-2); }
+.goal__pace { text-transform: uppercase; letter-spacing: 0.12em; font: 600 0.625rem/1.6 var(--f-display); }
+.pace--ahead .goal__pace, .pace--done .goal__pace { color: var(--ok); }
+.pace--on-track .goal__pace { color: var(--accent); }
+.pace--behind .goal__pace { color: var(--warn); }
+.goal__meta b { color: var(--text); }
+.goal__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.goal__update { display: flex; gap: 0.4rem; }
+.goal__update .input { width: 7rem; min-height: 2.25rem; padding: 0.3rem 0.5rem; }
+.statusbar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px dashed var(--line-2); }
+[data-ref-field][hidden], [data-manual-field][hidden] { display: none; }
+
+@media (min-width: 560px) {
+  .quicktask__row { grid-template-columns: minmax(0, 1fr) 10rem auto; align-items: end; }
+  .task .chip { display: inline-block; }
+}
+@media (min-width: 1100px) {
+  .cols--plan { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .goalgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, field, textarea, errors_all with context %}
+{% from "_hud.html" import panel %}
+{% set src = values.get("source") or "manual" %}
+{% block content %}
+{% include "planner/_tabs.html" %}
+<div class="stack">
+  {% call panel("GL", (goal.title if goal else "New goal"), meta=(goal.status.value if goal else "")) %}
+    <form class="form" method="post" action="{{ '/plan/goals/%d'|format(goal.id) if goal else '/plan/goals' }}" data-goal-form>
+      {{ csrf() }}
+      {{ errors_all(errors) }}
+      {{ field("title", "Goal", values, errors, required=true, maxlength=120, placeholder="Bench press 110 kg") }}
+      <label class="field">
+        <span class="field__label">Tracks</span>
+        <select class="select" name="source" data-source>
+          {% for key, label, needs_ref, unit in sources %}
+          <option value="{{ key }}" data-needs-ref="{{ 1 if needs_ref else 0 }}" data-unit="{{ unit }}"{% if key == src %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <span class="field__hint">Linked goals update automatically from your logs.</span>
+      </label>
+      <label class="field" data-ref-field>
+        <span class="field__label">Exercise</span>
+        <select class="select" name="source_ref">
+          <option value="">—</option>
+          {% for id, name in refs %}<option value="{{ id }}"{% if (values.get("source_ref")|string) == (id|string) %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+      <div class="form-row">
+        {{ field("start_value", "Start", values, errors, type="number", step="any", inputmode="decimal", hint="blank = current value") }}
+        {{ field("target_value", "Target", values, errors, type="number", step="any", inputmode="decimal", required=true) }}
+        {{ field("unit", "Unit", values, errors, maxlength=20, placeholder="kg") }}
+      </div>
+      <div class="form-row">
+        <div data-manual-field>{{ field("current_value", "Current", values, errors, type="number", step="any", inputmode="decimal") }}</div>
+        {{ field("deadline", "Deadline", values, errors, type="date") }}
+      </div>
+      {{ textarea("notes", "Why it matters", values, errors, maxlength=500) }}
+      <button class="btn btn--block" type="submit">{{ "Save" if goal else "Set goal" }}</button>
+    </form>
+    {% if goal %}
+    <div class="statusbar">
+      {% for value, label in statuses if value != goal.status.value %}
+      <form method="post" action="/plan/goals/{{ goal.id }}/status">{{ csrf() }}<input type="hidden" name="status" value="{{ value }}"><button class="btn btn--sm btn--ghost" type="submit">{{ "Reactivate" if value == "active" else label }}</button></form>
+      {% endfor %}
+      <form method="post" action="/plan/goals/{{ goal.id }}/delete" data-confirm="Delete this goal?">{{ csrf() }}<button class="btn btn--sm btn--danger" type="submit">Delete</button></form>
+    </div>
+    {% endif %}
+  {% endcall %}
+</div>
+{% endblock %}

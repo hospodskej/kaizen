@@ -412,7 +412,26 @@
   }
   window.setInterval(restTimers, 1000);
 
+  // Goal form: show the exercise picker only for metrics that need one.
+  function goalForm(form) {
+    if (form.dataset.ready) return;
+    form.dataset.ready = "1";
+    const src = form.querySelector("[data-source]");
+    const ref = form.querySelector("[data-ref-field]");
+    const manual = form.querySelector("[data-manual-field]");
+    const unit = form.querySelector('[name="unit"]');
+    const update = () => {
+      const opt = src.selectedOptions[0];
+      ref.hidden = opt.dataset.needsRef !== "1";
+      manual.hidden = opt.value !== "manual";
+      if (opt.dataset.unit && !unit.value) unit.value = opt.dataset.unit;
+    };
+    src.addEventListener("change", update);
+    update();
+  }
+
   function init(root) {
+    root.querySelectorAll("[data-goal-form]").forEach(goalForm);
     restTimers();
     massChart(root);
     root.querySelectorAll("[data-portion]").forEach(portion);

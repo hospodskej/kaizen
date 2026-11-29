@@ -1,0 +1,16 @@
+{% from "_forms.html" import csrf, seg with context %}
+<form class="form quicktask" method="post" action="/plan/tasks">
+  {{ csrf() }}
+  <input type="hidden" name="return_to" value="{{ task_return or '/plan' }}">
+  <label class="field">
+    <span class="sr-only">Task</span>
+    <input class="input quicktask__input" name="title" maxlength="200" required autocomplete="off"
+      placeholder="Essay draft fri #uni · Call mum tomorrow 18:00">
+  </label>
+  <div class="quicktask__row">
+    {{ seg("category", [("work", "Work"), ("uni", "Uni"), ("personal", "Personal")], "personal") }}
+    <label class="field quicktask__date"><span class="sr-only">Due date</span><input class="input" type="date" name="due_date" aria-label="Due date (optional)"></label>
+    <button class="btn" type="submit">Add</button>
+  </div>
+  <p class="field__hint">Dates in the text work: today, tomorrow, fri, next week, in 3 days, 5.12., dec 5, 14:00. Tags: #work #uni #personal.</p>
+</form>
