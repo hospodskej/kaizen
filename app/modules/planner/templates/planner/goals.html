@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "planner/_tabs.html" %}
+<div class="page-head"><h1>Goals</h1><a class="btn" href="/plan/goals/new">+ Goal</a></div>
+{% if active %}
+<ul class="goalgrid">
+  {% for v in active %}{% include "planner/_goal_card.html" %}{% endfor %}
+</ul>
+{% else %}
+<p class="empty">No active goals. <a class="link" href="/plan/goals/new">Set one</a>: link it to your lifts or body weight and it tracks itself.</p>
+{% endif %}
+{% if others %}
+<h2 class="subhead">Achieved, paused &amp; dropped</h2>
+<ul class="goalgrid goalgrid--muted">
+  {% for v in others %}{% include "planner/_goal_card.html" %}{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

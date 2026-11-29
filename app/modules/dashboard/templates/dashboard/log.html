@@ -14,6 +14,9 @@
   {% call panel("03", "Weight", meta=("last " ~ trend.latest|num(1) ~ " kg" if trend.latest else "first weigh-in"), id="weight") %}
     {% include "health/training/_weight_form.html" %}
   {% endcall %}
-  {% block task_panel %}{% endblock %}
+  {% call panel("04", "Task", meta="type it like you'd say it", id="task") %}
+    {% set task_return = "/log" %}
+    {% include "planner/_quick_task.html" %}
+  {% endcall %}
 </div>
 {% endblock %}
