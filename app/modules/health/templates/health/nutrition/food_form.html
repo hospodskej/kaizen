@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, field, errors_all with context %}
+{% from "_hud.html" import panel %}
+{% set tab = "foods" %}
+{% set readonly = food is not none and food.is_library %}
+{% block content %}
+{% include "health/nutrition/_tabs.html" %}
+<div class="stack">
+  {% call panel("FD", (food.name if food else "New food"), meta=("library · read-only" if readonly else "per 100 g")) %}
+  {% if readonly %}
+    <dl class="readouts">
+      <div><dt>Kcal</dt><dd>{{ food.kcal_100g|num }}</dd></div>
+      <div><dt>Protein</dt><dd>{{ food.protein_100g|num(1) }}<small>g</small></dd></div>
+      <div><dt>Carbs</dt><dd>{{ food.carbs_100g|num(1) }}<small>g</small></dd></div>
+      <div><dt>Fat</dt><dd>{{ food.fat_100g|num(1) }}<small>g</small></dd></div>
+    </dl>
+    <form method="post" action="/nutrition/foods/{{ food.id }}/copy" class="form form--top">
+      {{ csrf() }}
+      <button class="btn btn--block" type="submit">Make my own copy</button>
+    </form>
+  {% else %}
+    <form class="form" method="post" action="{{ '/nutrition/foods/%d'|format(food.id) if food else '/nutrition/foods' }}">
+      {{ csrf() }}
+      {{ errors_all(errors) }}
+      <div class="form-row">
+        {{ field("name", "Name", values, errors, required=true, maxlength=120, autofocus=(food is none)) }}
+        {{ field("brand", "Brand", values, errors, maxlength=80, hint="optional") }}
+      </div>
+      <div class="form-row">
+        {{ field("kcal_100g", "Kcal", values, errors, type="number", step="any", min=0, max=900, inputmode="decimal", required=true) }}
+        {{ field("protein_100g", "Protein g", values, errors, type="number", step="any", min=0, max=100, inputmode="decimal", required=true) }}
+        {{ field("carbs_100g", "Carbs g", values, errors, type="number", step="any", min=0, max=100, inputmode="decimal", required=true) }}
+        {{ field("fat_100g", "Fat g", values, errors, type="number", step="any", min=0, max=100, inputmode="decimal", required=true) }}
+      </div>
+      {{ field("default_serving_g", "Typical serving (g)", values, errors, type="number", step="any", min=1, max=2000, inputmode="decimal", hint="prefills the portion when logging") }}
+      <button class="btn btn--block" type="submit">{{ "Save" if food else "Add food" }}</button>
+    </form>
+    {% if food %}
+    <form method="post" action="/nutrition/foods/{{ food.id }}/archive" class="form form--top">
+      {{ csrf() }}
+      <button class="btn btn--ghost btn--block" type="submit">{{ "Restore" if food.archived else "Archive" }}</button>
+    </form>
+    {% endif %}
+  {% endif %}
+  {% endcall %}
+</div>
+{% endblock %}

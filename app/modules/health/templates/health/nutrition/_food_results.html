@@ -1,0 +1,15 @@
+{% if foods %}
+<ul class="picker__list">
+  {% for f in foods %}
+  <li>
+    <button type="button" class="picker__item" data-food-pick="{{ f.id }}"
+      hx-get="/nutrition/foods/{{ f.id }}/portion" hx-target="#portion" hx-swap="innerHTML">
+      <span class="picker__name">{{ f.label }}</span>
+      <span class="picker__macro mono">{{ f.kcal_100g|num }}<small>kcal</small> · {{ f.protein_100g|num(1) }}<small>P</small></span>
+    </button>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No match for “{{ q }}”. <a class="link" href="/nutrition/foods/new">Create a food</a></p>
+{% endif %}

@@ -73,6 +73,7 @@ def build_templates() -> Jinja2Templates:
         signed=hud.signed,
         date=_fmt_date,
         time=_fmt_time,
+        pair_title=lambda v: (v, str(v).title()),
     )
     return templates
 
