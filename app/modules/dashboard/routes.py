@@ -1,5 +1,6 @@
 """HUD routes."""
 
+from types import SimpleNamespace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -8,6 +9,7 @@ from sqlmodel import Session
 
 from app.core import clock
 from app.db import get_session
+from app.modules.dashboard import read
 from app.modules.dashboard.sample import sample_hud
 from app.modules.health import api as health
 from app.security.deps import current_user_id
@@ -21,6 +23,24 @@ UID = Annotated[int, Depends(current_user_id)]
 
 DB = Annotated[Session, Depends(get_session)]
 UID = Annotated[int, Depends(current_user_id)]
+
+
+@router.get("/")
+def hud(request: Request, db: DB, uid: UID) -> Response:
+    return render(
+        request,
+        "dashboard/hud.html",
+        {"vm": read.hud(db, uid), "active_nav": "hud", "page_title": "", "live": True},
+    )
+
+
+@router.get("/hud/panel/{name}")
+def hud_panel(request: Request, db: DB, uid: UID, name: str) -> Response:
+    """One HUD panel, freshly computed (used for live refresh)."""
+    if name not in read.PANELS:
+        return Response(status_code=404)
+    template, build = read.PANELS[name]
+    return render(request, template, {"vm": SimpleNamespace(**build(db, uid)), "live": True})
 
 
 @router.get("/design", response_class=HTMLResponse, include_in_schema=False)

@@ -4,7 +4,8 @@ All datetimes are stored in UTC. "Today" and day boundaries are computed in the 
 time zone. Tests freeze time with `freeze(dt)`.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -25,6 +26,20 @@ def freeze(dt: datetime | None) -> None:
     else:
         fixed = dt.astimezone(UTC)
         _now = lambda: fixed  # noqa: E731
+
+
+@contextmanager
+def preserved() -> Iterator[datetime]:
+    """Run a block that may freeze the clock; restore the previous clock afterwards.
+
+    Yields the 'now' at entry so the block can return to it between freezes.
+    """
+    global _now
+    previous = _now
+    try:
+        yield previous()
+    finally:
+        _now = previous
 
 
 def tz() -> ZoneInfo:

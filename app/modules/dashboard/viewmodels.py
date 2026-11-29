@@ -21,7 +21,9 @@ class FuelVM:
     target: Targets
     entries: int
     avg7_kcal: float | None
-    kcal_vs_avg7: float | None
+    kcal_vs_avg7: float | None  # 7-day average minus target
+    avg7_protein: float | None = None
+    has_target: bool = True
 
 
 @dataclass
@@ -32,6 +34,8 @@ class WorkoutVM:
     sets: int
     volume_kg: float
     volume_delta_pct: float | None
+    session_id: int | None = None
+    live: bool = False
 
 
 @dataclass
@@ -48,6 +52,7 @@ class DeadlineVM:
     due: date
     category: str
     days: int
+    task_id: int | None = None
 
     @property
     def overdue(self) -> bool:
@@ -70,6 +75,8 @@ class GoalVM:
     days_left: int | None
     linked: bool
     source_label: str = ""
+    pace: str | None = None
+    goal_id: int | None = None
 
 
 @dataclass

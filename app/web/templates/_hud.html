@@ -25,7 +25,7 @@
 {% macro fuel_arc(kcal, target) -%}
 {% set p = hud.pct(kcal, target) %}
 {% set tip = hud.arc_point(100, 100, 80, p) %}
-<div class="arc{% if p > 1.05 %} is-over{% elif p >= 0.95 %} is-hit{% endif %}">
+<div class="arc{% if p > 1.1 %} is-way-over{% elif p > 1.05 %} is-over{% elif p >= 0.95 %} is-hit{% endif %}">
   <svg viewBox="0 0 200 178" class="arc__svg" role="img" aria-label="{{ kcal|num }} of {{ target|num }} kilocalories">
     {% for t in hud.arc_ticks(54, 100, 100, 92, 97, 6) %}
     <line class="arc__tick{% if t.major %} is-major{% endif %}" x1="{{ t.x1 }}" y1="{{ t.y1 }}" x2="{{ t.x2 }}" y2="{{ t.y2 }}"/>
@@ -44,9 +44,10 @@
 </div>
 {%- endmacro %}
 
-{% macro bar(frac, cls="", ticks=10) -%}
+{% macro bar(frac, cls="", ticks=10, more_is_fine=false) -%}
 {% set f = hud.clamp01(frac) %}
-<svg class="bar {{ cls }}{% if frac > 1.05 %} is-over{% elif frac >= 0.95 %} is-hit{% endif %}" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+{% set state = "is-hit" if (frac >= 0.95 and (frac <= 1.05 or more_is_fine)) else ("is-way-over" if frac > 1.15 else ("is-over" if frac > 1.05 else "")) %}
+<svg class="bar {{ cls }} {{ state }}" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
   <rect class="bar__track" x="0" y="0" width="100" height="8"/>
   <rect class="bar__fill" x="0" y="0" width="{{ '%.2f'|format(f * 100) }}" height="8"/>
   {% for i in range(1, ticks) %}<line class="bar__tick" x1="{{ i * 100 / ticks }}" y1="0" x2="{{ i * 100 / ticks }}" y2="8" vector-effect="non-scaling-stroke"/>{% endfor %}
@@ -55,13 +56,14 @@
 
 {% macro macro_gauge(label, key, value, target, unit="g") -%}
 {% set p = hud.pct(value, target) %}
+{% set more_is_fine = key == "protein" %}
 <div class="gauge gauge--{{ key }}">
   <div class="gauge__head">
     <span class="gauge__label">{{ label }}</span>
     <span class="gauge__val"><b>{{ value|num }}</b><span class="dim">/{{ target|num }}{{ unit }}</span></span>
     <span class="gauge__pct">{{ (p * 100)|round|int }}%</span>
   </div>
-  {{ bar(p, "gauge__bar") }}
+  {{ bar(p, "gauge__bar", more_is_fine=more_is_fine) }}
 </div>
 {%- endmacro %}
 

@@ -1,6 +1,6 @@
-{% from "_hud.html" import panel, fuel_arc, macro_gauge, delta, empty %}
+{% from "_hud.html" import panel, fuel_arc, macro_gauge, delta %}
 {% set f = vm.fuel %}
-{% call panel("01", "Fuel", meta=(f.entries ~ " entries" if f.entries else "no entries"), cls="hud__fuel", href="/nutrition", id="p-fuel") %}
+{% call panel("01", "Fuel", meta=(f.entries ~ " entries" if f.entries else "nothing logged"), href="/nutrition", id="p-fuel") %}
   <div class="fuel">
     {{ fuel_arc(f.kcal, f.target.kcal) }}
     <div class="fuel__macros">
@@ -10,8 +10,14 @@
     </div>
   </div>
   <footer class="panel__foot">
-    <span class="dim">7-day avg</span> <span class="mono">{{ f.avg7_kcal|num }} kcal</span>
-    {{ delta(f.kcal_vs_avg7, " kcal", 0, None, "vs avg") }}
+    {% if not f.has_target %}
+      <a class="link" href="/nutrition/targets">Set your targets</a>
+    {% elif f.avg7_kcal is not none %}
+      <span class="dim">7-day avg</span> <span class="mono">{{ f.avg7_kcal|num }} kcal · {{ f.avg7_protein|num }} g P</span>
+      {{ delta(f.kcal_vs_avg7, "", 0, None, "vs target") }}
+    {% else %}
+      <span class="dim">Averages appear after a day of logging.</span>
+    {% endif %}
     <a class="btn btn--sm" href="/log#meal">+ Meal</a>
   </footer>
 {% endcall %}

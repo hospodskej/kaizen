@@ -8,8 +8,8 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app import bootstrap
 from app.config import Settings, get_settings
-from app.core import clock
 from app.core.errors import DomainError, NotFound
 from app.db import make_engine
 from app.security.deps import (
@@ -26,7 +26,7 @@ from app.web.templates import STATIC_DIR
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    clock.configure(settings.tz)
+    bootstrap.setup(settings)
     engine = make_engine(settings.database_url)
 
     @asynccontextmanager
@@ -79,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def healthz() -> PlainTextResponse:
         return PlainTextResponse("ok")
 
+    from app.assistant.routes import router as assistant_router
     from app.modules.dashboard.routes import router as dashboard_router
     from app.modules.health.routes.nutrition import router as nutrition_router
     from app.modules.health.routes.training import router as training_router
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(nutrition_router)
     app.include_router(training_router)
     app.include_router(planner_router)
+    app.include_router(assistant_router)
     return app
 
 

@@ -1,6 +1,5 @@
 """Public facade of the health module. Other modules import only from here."""
 
-from app.modules.health import metrics as _metrics  # noqa: F401  (registers metric providers)
 from app.modules.health.schemas import (
     DaySummary,
     LiftProgress,

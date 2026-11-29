@@ -274,8 +274,9 @@ small { font-size: 0.62em; margin-left: 0.15em; color: var(--dim); letter-spacin
 .bar__track { fill: var(--panel-2); }
 .bar__fill { fill: var(--accent); transition: width 0.6s var(--ease); }
 .bar__tick { stroke: var(--bg); stroke-width: 2; }
-.bar.is-hit .bar__fill { fill: var(--ok); }
-.bar.is-over .bar__fill { fill: var(--bad); }
+.bar.is-hit .bar__fill { fill: var(--ok) !important; }
+.bar.is-over .bar__fill { fill: var(--warn) !important; }
+.bar.is-way-over .bar__fill { fill: var(--bad) !important; }
 
 .segs { width: 100%; height: 0.5rem; }
 .segs .off { fill: var(--panel-2); }
@@ -297,7 +298,8 @@ small { font-size: 0.62em; margin-left: 0.15em; color: var(--dim); letter-spacin
 .arc__tip { filter: drop-shadow(0 0 4px var(--accent-hot)); }
 .arc__tip { fill: var(--text); }
 .arc.is-hit .arc__fill { stroke: var(--ok); }
-.arc.is-over .arc__fill { stroke: var(--bad); }
+.arc.is-over .arc__fill { stroke: var(--warn); }
+.arc.is-way-over .arc__fill { stroke: var(--bad); }
 .arc__readout {
   position: absolute; inset: 0 0 6% 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem;
 }
@@ -338,7 +340,9 @@ small { font-size: 0.62em; margin-left: 0.15em; color: var(--dim); letter-spacin
   display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto auto; gap: 0.65rem; align-items: center;
   padding: 0.55rem 0; border-bottom: 1px solid var(--line);
 }
-.dl__row:last-child { border-bottom: 0; }
+.dl li:last-child .dl__row { border-bottom: 0; }
+.dl { list-style: none; }
+a.dl__row:hover .dl__title { color: var(--accent); }
 .dl__date {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   font: 500 0.5625rem/1 var(--f-display); letter-spacing: 0.14em; color: var(--dim);
@@ -405,7 +409,7 @@ small { font-size: 0.62em; margin-left: 0.15em; color: var(--dim); letter-spacin
 .hud__stage { grid-area: stage; }
 .hud__fuel { grid-area: fuel; }
 .hud__train { grid-area: train; }
-.hud__dead { grid-area: dead; }
+.hud__deadlines { grid-area: dead; }
 .hud__goals { grid-area: goals; }
 .hud__mass { grid-area: mass; }
 
@@ -447,7 +451,7 @@ small { font-size: 0.62em; margin-left: 0.15em; color: var(--dim); letter-spacin
     grid-template-areas: "fuel stage dead" "train stage goals" "train mass goals";
     align-items: start;
   }
-  .hud > .panel { align-self: stretch; }
+  .hud > .hud__slot { align-self: stretch; }
 }
 
 /* ---- Wall display ------------------------------------------------------ */
@@ -874,3 +878,24 @@ code { font-family: var(--f-mono); font-size: 0.85em; color: var(--accent-2); }
   .cols--plan { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .goalgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Live HUD slots and command replies */
+.hud__slot { min-width: 0; display: flex; }
+.hud__slot > .panel { flex: 1; }
+.hud__slot.htmx-request > .panel { opacity: 0.85; transition: opacity 0.2s; }
+a.session { display: block; }
+a.session:hover .session__name { color: var(--accent); }
+.stage__briefing { display: grid; gap: 0.75rem; }
+.cmd__reply:empty { display: none; }
+.reply {
+  display: grid; gap: 0.45rem; padding: 0.75rem 0.9rem; border-left: 2px solid var(--accent);
+  background: linear-gradient(90deg, var(--accent-wash), transparent 85%);
+  animation: reply-in 0.35s var(--ease);
+}
+@keyframes reply-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.reply--warn { border-color: var(--warn); background: linear-gradient(90deg, var(--warn-wash), transparent 85%); }
+.reply--info { border-color: var(--ion); background: linear-gradient(90deg, var(--ion-wash), transparent 85%); }
+.reply__q { font-size: 0.75rem; color: var(--dim); }
+.reply__a { font-size: 0.9375rem; }
+.reply__hints { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.reply__hints .chip-btn { min-height: 2rem; font-size: 0.75rem; }

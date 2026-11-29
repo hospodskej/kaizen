@@ -12,18 +12,18 @@
       <span class="stage__date">{{ n.strftime("%A %d %B").upper() }}</span>
       <span class="stage__status"><i class="pulse-dot"></i>ONLINE</span>
     </div>
-    <h1 class="stage__greet">{{ b.greeting }}</h1>
-    <ul class="brief">
-      {% for l in b.lines %}
-      <li class="brief__line is-{{ l.tone }}"><i class="brief__dot"></i><span>{{ l.text }}{% if l.strong %}<b>{{ l.strong }}</b>{% endif %}</span></li>
-      {% endfor %}
-    </ul>
-    <form class="cmd" method="post" action="/assistant" autocomplete="off" role="search">
+    <div id="slot-briefing" class="stage__briefing"
+      {%- if live %} hx-get="/hud/panel/briefing" hx-trigger="kaizen:data-changed from:body, every 300s" hx-swap="innerHTML"{% endif %}>
+      {% include "dashboard/_brief.html" %}
+    </div>
+    <form class="cmd" method="post" action="/assistant" autocomplete="off" role="search"
+      hx-post="/assistant" hx-target="#cmd-reply" hx-swap="innerHTML" data-cmd-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
       <span class="cmd__prompt" aria-hidden="true">›</span>
-      <input class="cmd__input" name="q" maxlength="200" aria-label="Command"
+      <input class="cmd__input" name="q" maxlength="200" aria-label="Command" enterkeyhint="send"
              placeholder="200g chicken · weight 82.4 · task Call mum fri">
       <button class="cmd__go" type="submit" aria-label="Run">↵</button>
     </form>
+    <div id="cmd-reply" class="cmd__reply" aria-live="polite"></div>
   </div>
 </section>
