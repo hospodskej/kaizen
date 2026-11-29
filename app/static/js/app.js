@@ -477,5 +477,10 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => { init(document); clock(); });
+
+  // Installable app: register the service worker (needs HTTPS or localhost).
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  }
   document.addEventListener("htmx:afterSettle", (e) => init(e.target));
 })();
