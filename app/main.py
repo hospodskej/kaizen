@@ -49,7 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.cookie_secure)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/static", CachedStaticFiles(directory=STATIC_DIR), name="static")
     _mount_pwa(app, STATIC_DIR)
 
     @app.exception_handler(LoginRequiredError)
@@ -75,6 +75,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             request, "error.html", {"status": 400, "message": exc.message}, status_code=400
         )
 
+    @app.get("/offline", include_in_schema=False)
+    def offline(request: Request) -> Response:
+        return render(request, "offline.html")
+
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> PlainTextResponse:
         return PlainTextResponse("ok")
@@ -93,6 +97,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(planner_router)
     app.include_router(assistant_router)
     return app
+
+
+class CachedStaticFiles(StaticFiles):
+    """Static files; versioned URLs (?v=<hash>) are cached forever by browsers."""
+
+    async def get_response(self, path: str, scope) -> Response:
+        response = await super().get_response(path, scope)
+        if b"v=" in scope.get("query_string", b""):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers.setdefault("Cache-Control", "public, max-age=3600")
+        return response
 
 
 def _mount_pwa(app: FastAPI, static_dir: Path) -> None:

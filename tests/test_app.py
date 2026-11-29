@@ -22,3 +22,23 @@ def test_untrusted_host_rejected(client):
 def test_static_assets_served(client):
     assert client.get("/static/css/app.css").status_code == 200
     assert client.get("/static/vendor/htmx.min.js").status_code == 200
+
+
+def test_pwa_files_are_public(client):
+    m = client.get("/manifest.webmanifest")
+    assert m.status_code == 200 and m.json()["display"] == "standalone"
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200 and sw.headers["service-worker-allowed"] == "/"
+    assert client.get("/offline").status_code == 200
+    for icon in m.json()["icons"]:
+        assert client.get(icon["src"]).status_code == 200, icon["src"]
+
+
+def test_versioned_static_is_immutable(client):
+    r = client.get("/static/css/app.css?v=abc")
+    assert "immutable" in r.headers["cache-control"]
+
+
+def test_api_docs_disabled(client):
+    for url in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(url).status_code in (303, 404)
