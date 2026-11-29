@@ -84,7 +84,22 @@ class WeightVM:
 
 
 @dataclass
+class BriefLine:
+    text: str
+    tone: str = "info"  # info | ok | warn | alert
+    strong: str = ""  # emphasised fragment appended after text
+
+
+@dataclass
+class BriefingVM:
+    greeting: str
+    lines: list[BriefLine]
+    alert: bool = False
+
+
+@dataclass
 class HudVM:
+    briefing: BriefingVM
     fuel: FuelVM
     workout: WorkoutVM | None
     lifts: list[LiftVM]
