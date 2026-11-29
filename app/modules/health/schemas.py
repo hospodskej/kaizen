@@ -9,7 +9,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.modules.health.models import MealType
+from app.modules.health.models import MealType, MuscleGroup
 
 
 class _In(BaseModel):
@@ -101,3 +101,122 @@ class DaySummary:
     target: Macros | None
     meals: list[MealGroup]
     entry_count: int
+
+
+# --------------------------------------------------------------------------- training
+
+
+class ExerciseIn(_In):
+    name: str = Field(min_length=1, max_length=80, description="Exercise name, e.g. 'Bench press'")
+    muscle_group: MuscleGroup = Field(default=MuscleGroup.full_body)
+    is_key_lift: bool = Field(default=False, description="Show progress on the HUD")
+    notes: str | None = Field(default=None, max_length=300)
+
+
+class RoutineIn(_In):
+    name: str = Field(min_length=1, max_length=60, description="Routine name, e.g. 'Push A'")
+    notes: str | None = Field(default=None, max_length=300)
+
+
+class RoutineItemIn(_In):
+    exercise_id: int = Field(gt=0)
+    target_sets: int = Field(default=3, ge=1, le=20)
+    rep_min: int = Field(default=8, ge=1, le=100)
+    rep_max: int = Field(default=12, ge=1, le=100)
+
+    @model_validator(mode="after")
+    def _range(self) -> "RoutineItemIn":
+        if self.rep_max < self.rep_min:
+            raise ValueError("rep max must be ≥ rep min")
+        return self
+
+
+class SetIn(_In):
+    exercise_id: int = Field(gt=0, description="Id of the exercise")
+    weight_kg: float = Field(ge=0, le=1000, description="Load in kg (0 for bodyweight)")
+    reps: int = Field(ge=1, le=200, description="Repetitions")
+    rpe: float | None = Field(default=None, ge=1, le=10, description="Rate of perceived exertion")
+    is_warmup: bool = False
+
+    @field_validator("rpe")
+    @classmethod
+    def _half_steps(cls, v: float | None) -> float | None:
+        if v is not None and (v * 2) % 1:
+            raise ValueError("RPE goes in steps of 0.5")
+        return v
+
+
+class SetUpdate(_In):
+    weight_kg: float = Field(ge=0, le=1000)
+    reps: int = Field(ge=1, le=200)
+    rpe: float | None = Field(default=None, ge=1, le=10)
+    is_warmup: bool = False
+
+
+class BodyWeightIn(_In):
+    weight_kg: float = Field(ge=20, le=400, description="Body weight in kg")
+    measured_at: datetime | None = Field(default=None, description="Defaults to now")
+    note: str | None = Field(default=None, max_length=200)
+
+
+@dataclass
+class ExerciseBlock:
+    """An exercise inside a workout session: plan, what was done, what was done last time."""
+
+    exercise: object
+    sets: list = field(default_factory=list)
+    target_sets: int | None = None
+    rep_min: int | None = None
+    rep_max: int | None = None
+    last_time: list = field(default_factory=list)
+    suggestion: tuple[float, int] | None = None  # (weight, reps) to prefill
+    best_e1rm: float | None = None
+
+    @property
+    def work_sets(self) -> list:
+        return [s for s in self.sets if not s.is_warmup]
+
+    @property
+    def done(self) -> bool:
+        return self.target_sets is not None and len(self.work_sets) >= self.target_sets
+
+
+@dataclass
+class WorkoutSummary:
+    session: object
+    title: str
+    duration_min: float | None
+    sets: int
+    volume_kg: float
+    volume_delta_pct: float | None
+
+
+@dataclass
+class LiftProgress:
+    exercise_id: int
+    name: str
+    e1rm: float
+    delta: float | None
+    series: list[float]
+    best_set: str
+
+
+@dataclass
+class WeightTrend:
+    latest: float | None
+    latest_at: datetime | None
+    avg7: float | None
+    delta_7d: float | None
+    delta_28d: float | None
+    labels: list[str] = field(default_factory=list)
+    values: list[float | None] = field(default_factory=list)
+    avg_series: list[float | None] = field(default_factory=list)
+
+
+@dataclass
+class PersonalRecord:
+    exercise: str
+    e1rm: float
+    weight_kg: float
+    reps: int
+    at: datetime

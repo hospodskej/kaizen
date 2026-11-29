@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "health/training/_tabs.html" %}
+<div class="page-head">
+  <h1>Exercises</h1>
+  <a class="btn" href="/training/exercises/new">+ Exercise</a>
+</div>
+<div class="panel"><div class="panel__body">
+  <ul class="rows">
+    {% for e in exercises %}
+    <li>
+      <a class="row{% if e.archived %} is-done{% endif %}" href="/training/exercises/{{ e.id }}">
+        <span class="row__main">
+          <span class="row__title">{{ e.name }}{% if e.is_key_lift %} <span class="chip chip--key">KEY</span>{% endif %}</span>
+          <span class="row__sub mono dim">{{ e.muscle_group.value|replace("_", " ") }}</span>
+        </span>
+      </a>
+    </li>
+    {% else %}<li class="empty">No exercises.</li>{% endfor %}
+  </ul>
+</div></div>
+<p class="small-print dim">KEY lifts show their e1RM trend on the HUD.
+  {% if archived %}<a class="link" href="/training/exercises">Hide archived</a>{% else %}<a class="link" href="/training/exercises?archived=true">Show archived</a>{% endif %}</p>
+{% endblock %}

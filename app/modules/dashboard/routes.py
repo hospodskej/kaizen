@@ -1,14 +1,26 @@
 """HUD routes."""
 
-from fastapi import APIRouter, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, Response
+from sqlmodel import Session
 
 from app.core import clock
+from app.db import get_session
 from app.modules.dashboard.sample import sample_hud
+from app.modules.health import api as health
+from app.security.deps import current_user_id
 from app.web.responses import render
 from app.web.templates import templates
 
 router = APIRouter()
+
+DB = Annotated[Session, Depends(get_session)]
+UID = Annotated[int, Depends(current_user_id)]
+
+DB = Annotated[Session, Depends(get_session)]
+UID = Annotated[int, Depends(current_user_id)]
 
 
 @router.get("/design", response_class=HTMLResponse, include_in_schema=False)
@@ -22,7 +34,7 @@ def design_preview(request: Request) -> HTMLResponse:
 
 
 @router.get("/log")
-def quick_log(request: Request) -> Response:
+def quick_log(request: Request, db: DB, uid: UID) -> Response:
     """Fast entry for everything: meals, sets, weight, tasks."""
     return render(
         request,
@@ -32,5 +44,9 @@ def quick_log(request: Request) -> Response:
             "page_title": "Quick log",
             "logger_day": clock.today(),
             "logger_return": "/log",
+            "active": health.get_active_session(db, uid),
+            "routines": health.list_routines(db, uid),
+            "trend": health.weight_trend(db, uid, days=7),
+            "weight_return": "/log",
         },
     )

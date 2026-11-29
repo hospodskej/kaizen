@@ -1,0 +1,100 @@
+"""Body-weight log and trend."""
+
+from datetime import date, timedelta
+
+from sqlmodel import Session, col, select
+
+from app.core import clock
+from app.core.errors import DomainError, NotFound
+from app.modules.health.models import BodyWeight
+from app.modules.health.schemas import BodyWeightIn, WeightTrend
+
+
+def log_weight(session: Session, user_id: int, data: BodyWeightIn) -> BodyWeight:
+    at = data.measured_at or clock.now_utc()
+    if at.tzinfo is None:
+        raise DomainError("measured_at must include a time zone")
+    if at > clock.now_utc() + timedelta(hours=1):
+        raise DomainError("Can't log a weigh-in in the future")
+    row = BodyWeight(user_id=user_id, measured_at=at, weight_kg=data.weight_kg, note=data.note)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def list_weights(session: Session, user_id: int, limit: int = 60) -> list[BodyWeight]:
+    return list(
+        session.exec(
+            select(BodyWeight)
+            .where(BodyWeight.user_id == user_id)
+            .order_by(col(BodyWeight.measured_at).desc())
+            .limit(limit)
+        )
+    )
+
+
+def delete_weight(session: Session, user_id: int, weight_id: int) -> None:
+    row = session.exec(
+        select(BodyWeight).where(BodyWeight.id == weight_id, BodyWeight.user_id == user_id)
+    ).first()
+    if row is None:
+        raise NotFound("Weigh-in", weight_id)
+    session.delete(row)
+    session.commit()
+
+
+def daily_weights(session: Session, user_id: int, first: date, last: date) -> dict[date, float]:
+    """Last weigh-in of each local day in [first, last]."""
+    start, end = clock.range_bounds(first, last)
+    rows = session.exec(
+        select(BodyWeight)
+        .where(
+            BodyWeight.user_id == user_id,
+            BodyWeight.measured_at >= start,
+            BodyWeight.measured_at < end,
+        )
+        .order_by(col(BodyWeight.measured_at))
+    ).all()
+    return {clock.to_local(r.measured_at).date(): r.weight_kg for r in rows}
+
+
+def _avg_ending(days: dict[date, float], end: date, window: int = 7) -> float | None:
+    vals = [days[d] for d in (end - timedelta(days=i) for i in range(window)) if d in days]
+    return sum(vals) / len(vals) if vals else None
+
+
+def trend(session: Session, user_id: int, days: int = 56) -> WeightTrend:
+    """Daily series with a trailing 7-day average; deltas compare those averages."""
+    today = clock.today()
+    first = today - timedelta(days=days - 1)
+    # Load an extra 28+7 days so early averages and 28-day deltas have history.
+    daily = daily_weights(session, user_id, first - timedelta(days=35), today)
+    latest_row = session.exec(
+        select(BodyWeight)
+        .where(BodyWeight.user_id == user_id)
+        .order_by(col(BodyWeight.measured_at).desc())
+    ).first()
+    labels, values, avg_series = [], [], []
+    for i in range(days):
+        d = first + timedelta(days=i)
+        labels.append(d.strftime("%d.%m"))
+        values.append(daily.get(d))
+        a = _avg_ending(daily, d)
+        avg_series.append(round(a, 2) if a is not None else None)
+    avg_now = _avg_ending(daily, today)
+
+    def delta(back: int) -> float | None:
+        then = _avg_ending(daily, today - timedelta(days=back))
+        return round(avg_now - then, 2) if avg_now is not None and then is not None else None
+
+    return WeightTrend(
+        latest=latest_row.weight_kg if latest_row else None,
+        latest_at=latest_row.measured_at if latest_row else None,
+        avg7=round(avg_now, 2) if avg_now is not None else None,
+        delta_7d=delta(7),
+        delta_28d=delta(28),
+        labels=labels,
+        values=values,
+        avg_series=avg_series,
+    )
