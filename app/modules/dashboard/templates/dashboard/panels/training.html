@@ -1,0 +1,28 @@
+{% from "_hud.html" import panel, spark, delta, empty %}
+{% set w = vm.workout %}
+{% call panel("02", "Training", meta=(w.ago if w else ""), cls="hud__train", href="/training", id="p-train") %}
+  {% if w %}
+  <div class="session">
+    <div class="session__name">{{ w.title }}</div>
+    <dl class="readouts">
+      <div><dt>Time</dt><dd>{{ w.duration_min|num }}<small>min</small></dd></div>
+      <div><dt>Sets</dt><dd>{{ w.sets }}</dd></div>
+      <div><dt>Volume</dt><dd>{{ (w.volume_kg / 1000)|num(1) }}<small>t</small></dd></div>
+      <div><dt>Δ Vol</dt><dd>{{ delta(w.volume_delta_pct, "%", 0) }}</dd></div>
+    </dl>
+  </div>
+  {% else %}{{ empty("No workouts yet.", "/training", "Start one") }}{% endif %}
+  {% if vm.lifts %}
+  <h3 class="subhead">Key lifts <span class="dim">· e1RM, 8 wk</span></h3>
+  <ul class="lifts">
+    {% for l in vm.lifts %}
+    <li class="lift">
+      <span class="lift__name">{{ l.name }}</span>
+      {{ spark(l.series, 120, 28, "lift__spark") }}
+      <span class="lift__val mono">{{ l.e1rm|num(1) }}<small>kg</small></span>
+      <span class="lift__delta">{{ delta(l.delta, "", 1) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endcall %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body_class %}page-hud{% endblock %}
+{% block head_scripts %}<script src="{{ static('vendor/chart.umd.min.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="hud">
+  {% include "dashboard/panels/fuel.html" %}
+  {% include "dashboard/panels/training.html" %}
+  {% include "dashboard/panels/deadlines.html" %}
+  {% include "dashboard/panels/goals.html" %}
+  {% include "dashboard/panels/mass.html" %}
+</div>
+{% endblock %}

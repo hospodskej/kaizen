@@ -1,0 +1,20 @@
+{% from "_hud.html" import panel, delta, empty %}
+{% set m = vm.weight %}
+{% call panel("05", "Mass", meta="body weight · 8 wk", cls="hud__mass", href="/training/weight", id="p-mass") %}
+  {% if m.latest is not none %}
+  <div class="mass">
+    <div class="mass__now">
+      <span class="mass__value">{{ m.latest|num(1) }}<small>kg</small></span>
+      <span class="mass__deltas">
+        {{ delta(m.delta_7d, " kg", 1, "down", "7d") }}
+        {{ delta(m.delta_28d, " kg", 1, "down", "28d") }}
+      </span>
+      <span class="dim mono">7d avg {{ m.avg7|num(1) }}</span>
+    </div>
+    <div class="mass__chart">
+      <canvas id="mass-chart" aria-label="Body weight trend" role="img"></canvas>
+    </div>
+  </div>
+  <script type="application/json" id="mass-data">{{ {"labels": m.labels, "values": m.values, "avg": m.avg_series}|tojson }}</script>
+  {% else %}{{ empty("No weigh-ins yet.", "/log#weight", "Log weight") }}{% endif %}
+{% endcall %}

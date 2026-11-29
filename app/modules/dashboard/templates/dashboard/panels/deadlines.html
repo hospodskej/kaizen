@@ -1,0 +1,16 @@
+{% from "_hud.html" import panel, chip, empty %}
+{% set d = vm.deadlines %}
+{% call panel("03", "Deadlines", meta=("%d overdue"|format(d.overdue|length) if d.overdue else "next 7 days"), cls="hud__dead" ~ (" has-alert" if d.overdue else ""), href="/plan", id="p-dead") %}
+  {% if d.overdue or d.upcoming %}
+  <ol class="dl">
+    {% for t in d.overdue + d.upcoming %}
+    <li class="dl__row{% if t.overdue %} is-overdue{% elif t.days == 0 %} is-today{% endif %}">
+      <span class="dl__date"><b>{{ t.due.strftime("%d") }}</b>{{ t.due.strftime("%a")|upper }}</span>
+      <span class="dl__title">{{ t.title }}</span>
+      {{ chip(t.category) }}
+      <span class="dl__t mono">{% if t.overdue %}+{{ -t.days }}d LATE{% elif t.days == 0 %}TODAY{% else %}T−{{ t.days }}d{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}{{ empty("Clear horizon. Nothing due in 7 days.") }}{% endif %}
+{% endcall %}

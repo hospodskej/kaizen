@@ -1,0 +1,17 @@
+{% from "_hud.html" import panel, fuel_arc, macro_gauge, delta, empty %}
+{% set f = vm.fuel %}
+{% call panel("01", "Fuel", meta=(f.entries ~ " entries" if f.entries else "no entries"), cls="hud__fuel", href="/nutrition", id="p-fuel") %}
+  <div class="fuel">
+    {{ fuel_arc(f.kcal, f.target.kcal) }}
+    <div class="fuel__macros">
+      {{ macro_gauge("Protein", "protein", f.protein, f.target.protein) }}
+      {{ macro_gauge("Carbs", "carbs", f.carbs, f.target.carbs) }}
+      {{ macro_gauge("Fat", "fat", f.fat, f.target.fat) }}
+    </div>
+  </div>
+  <footer class="panel__foot">
+    <span class="dim">7-day avg</span> <span class="mono">{{ f.avg7_kcal|num }} kcal</span>
+    {{ delta(f.kcal_vs_avg7, " kcal", 0, None, "vs avg") }}
+    <a class="btn btn--sm" href="/log#meal">+ Meal</a>
+  </footer>
+{% endcall %}
