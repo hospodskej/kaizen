@@ -1,4 +1,5 @@
 def test_healthz(client):
+    # public endpoint: no login required
     r = client.get("/healthz")
     assert r.status_code == 200
     assert r.text == "ok"

@@ -3,15 +3,23 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import Settings, get_settings
 from app.core import clock
 from app.db import make_engine
+from app.security.deps import (
+    CsrfError,
+    LoginRequiredError,
+    authenticate_request,
+    login_url,
+    verify_csrf,
+)
 from app.security.headers import SecurityHeadersMiddleware
+from app.web.responses import is_htmx
 from app.web.templates import STATIC_DIR
 
 
@@ -31,6 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        # Every route: authenticate (unless public), then verify CSRF on unsafe methods.
+        dependencies=[Depends(authenticate_request), Depends(verify_csrf)],
     )
     app.state.settings = settings
     app.state.engine = engine
@@ -41,12 +51,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     _mount_pwa(app, STATIC_DIR)
 
+    @app.exception_handler(LoginRequiredError)
+    def _login_required(request: Request, exc: LoginRequiredError) -> Response:
+        url = login_url(exc.next_url)
+        if is_htmx(request):
+            return Response(status_code=401, headers={"HX-Redirect": url})
+        return Response(status_code=303, headers={"Location": url})
+
+    @app.exception_handler(CsrfError)
+    def _csrf_failed(_request: Request, _exc: CsrfError) -> Response:
+        return PlainTextResponse("CSRF check failed. Reload the page and try again.", 403)
+
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> PlainTextResponse:
         return PlainTextResponse("ok")
 
     from app.modules.dashboard.routes import router as dashboard_router
+    from app.security.routes import router as security_router
 
+    app.include_router(security_router)
     app.include_router(dashboard_router)
     return app
 

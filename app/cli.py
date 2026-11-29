@@ -1,13 +1,18 @@
 """`kaizen` command-line interface (argparse, no extra dependencies)."""
 
 import argparse
+import getpass
+import os
 import sys
 
 from sqlmodel import Session
 
 from app.config import get_settings
 from app.core import clock
+from app.core.errors import DomainError
 from app.db import make_engine
+from app.security import service as auth
+from app.security.passwords import MIN_PASSWORD_LENGTH
 
 
 def _session() -> Session:
@@ -16,11 +21,57 @@ def _session() -> Session:
     return Session(make_engine(settings.database_url))
 
 
+def _ask_password() -> str:
+    env_pw = os.environ.get("KAIZEN_NEW_PASSWORD")
+    if env_pw:
+        return env_pw
+    while True:
+        pw = getpass.getpass(f"Password (min {MIN_PASSWORD_LENGTH} chars): ")
+        if len(pw) < MIN_PASSWORD_LENGTH:
+            print("Too short.")
+            continue
+        if pw != getpass.getpass("Repeat: "):
+            print("Passwords differ.")
+            continue
+        return pw
+
+
+def cmd_user_create(args: argparse.Namespace) -> int:
+    with _session() as db:
+        try:
+            user = auth.create_user(db, args.username, _ask_password())
+        except (DomainError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    print(f"Created user {user.username!r}.")
+    return 0
+
+
+def cmd_user_passwd(args: argparse.Namespace) -> int:
+    with _session() as db:
+        try:
+            auth.set_password(db, args.username, _ask_password())
+        except (DomainError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    print("Password changed; all devices were signed out.")
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
-    """Idempotent first-run setup. Extended by later milestones (food library, demo data)."""
-    with _session():
-        pass
-    print("init: nothing to do yet")
+    """Idempotent first-run setup: food library, optional demo data, first user."""
+    with _session() as db:
+        if auth.count_users(db) == 0:
+            if sys.stdin.isatty() or os.environ.get("KAIZEN_NEW_PASSWORD"):
+                username = os.environ.get("KAIZEN_NEW_USERNAME") or input("Create user. Username: ")
+                try:
+                    auth.create_user(db, username, _ask_password())
+                except (DomainError, ValueError) as exc:
+                    print(f"error: {exc}", file=sys.stderr)
+                    return 1
+                print(f"Created user {username.strip().lower()!r}.")
+            else:
+                print("No user yet. Create one with: kaizen user create <username>")
     return 0
 
 
@@ -33,6 +84,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--demo-if-empty", action="store_true", help="load demo data into an empty database"
     )
     p_init.set_defaults(func=cmd_init)
+
+    p_user = sub.add_parser("user", help="manage the login user")
+    user_sub = p_user.add_subparsers(dest="user_command", required=True)
+    p_create = user_sub.add_parser("create", help="create a user (prompts for password)")
+    p_create.add_argument("username")
+    p_create.set_defaults(func=cmd_user_create)
+    p_pw = user_sub.add_parser("passwd", help="change password and sign out all devices")
+    p_pw.add_argument("username")
+    p_pw.set_defaults(func=cmd_user_passwd)
     return parser
 
 

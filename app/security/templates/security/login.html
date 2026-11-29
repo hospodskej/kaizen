@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0c0b">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <title>Sign in · Kaizen</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="{{ static('icons/icon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ static('css/app.css') }}">
+</head>
+<body class="page-login">
+  <main class="login">
+    <div class="login__brand">
+      <span class="brand__mark" aria-hidden="true">改善</span>
+      <span class="brand__word">KAIZEN</span>
+    </div>
+    <form class="panel login__panel" method="post" action="/login" autocomplete="on">
+      <header class="panel__head">
+        <span class="panel__code">ID</span>
+        <h1 class="panel__title">Authenticate</h1>
+        <span class="panel__meta">single operator</span>
+      </header>
+      <div class="panel__body form">
+        {% if error %}<div class="flash flash--error" role="alert">{{ error }}</div>{% endif %}
+        <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+        <input type="hidden" name="next" value="{{ next }}">
+        <label class="field">
+          <span class="field__label">Operator</span>
+          <input class="input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" autofocus>
+        </label>
+        <label class="field">
+          <span class="field__label">Passphrase</span>
+          <input class="input" type="password" name="password" autocomplete="current-password" required maxlength="256">
+        </label>
+        <button class="btn btn--block" type="submit">Engage</button>
+      </div>
+    </form>
+    <p class="login__foot mono dim">改善 · small steps, every day</p>
+  </main>
+</body>
+</html>

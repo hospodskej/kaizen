@@ -18,6 +18,7 @@ STATIC_DIR = APP_DIR / "static"
 
 def _template_dirs() -> list[str]:
     dirs = [APP_DIR / "web" / "templates"]
+    dirs.append(APP_DIR / "security" / "templates")
     dirs += sorted(p for p in (APP_DIR / "modules").glob("*/templates") if p.is_dir())
     return [str(d) for d in dirs]
 
