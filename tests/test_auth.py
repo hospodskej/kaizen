@@ -153,3 +153,13 @@ def test_revoke_other_device(auth_client, csrf, session, user):
     assert r.status_code == 303
     session.expunge_all()
     assert session.get(AuthSession, wall_id) is None
+
+
+def test_rotating_secret_key_signs_everyone_out(app, session, user):
+    token, _ = service.create_session(session, user, idle_days=30, absolute_days=90)
+    assert service.resolve_session(session, token, idle_days=30, absolute_days=90)
+    service.configure("a-completely-different-secret-key-value-123")
+    try:
+        assert service.resolve_session(session, token, idle_days=30, absolute_days=90) is None
+    finally:
+        service.configure(app.state.settings.secret_key.get_secret_value())

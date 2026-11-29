@@ -113,6 +113,34 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_backup(args: argparse.Namespace) -> int:
+    """Consistent online copy of the SQLite database (safe while the app is running)."""
+    import sqlite3
+    from datetime import datetime
+    from pathlib import Path
+
+    url = get_settings().database_url
+    if not url.startswith("sqlite:///"):
+        print("error: backup supports SQLite databases only", file=sys.stderr)
+        return 1
+    src_path = Path(url.removeprefix("sqlite:///"))
+    if args.path:
+        dest = Path(args.path)
+    else:
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        dest = src_path.parent / "backups" / f"kaizen-{stamp}.db"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    src = sqlite3.connect(src_path)
+    dst = sqlite3.connect(dest)
+    with dst:
+        src.backup(dst)
+    src.close()
+    dst.close()
+    dest.chmod(0o600)
+    print(f"Backed up to {dest}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kaizen", description="Kaizen administration")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -126,6 +154,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_demo = sub.add_parser("demo", help="load realistic demo data into an empty account")
     p_demo.add_argument("username", nargs="?", help="defaults to the first user")
     p_demo.set_defaults(func=cmd_demo)
+
+    p_backup = sub.add_parser("backup", help="copy the database to a backup file")
+    p_backup.add_argument("path", nargs="?", help="default: <db dir>/backups/kaizen-<time>.db")
+    p_backup.set_defaults(func=cmd_backup)
 
     p_user = sub.add_parser("user", help="manage the login user")
     user_sub = p_user.add_subparsers(dest="user_command", required=True)

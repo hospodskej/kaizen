@@ -8,7 +8,8 @@ Tailscale. See PLAN.md for architecture and roadmap, SECURITY.md for the threat 
 - `make dev`: one-command local run (sync deps, create .env, migrate, seed, serve on 127.0.0.1:8000)
 - `make test` / `make lint` / `make fmt` / `make check`
 - `uv run alembic revision --autogenerate -m "<what>"`: after any model change
-- `uv run kaizen --help`: admin CLI (users, seeding)
+- `uv run kaizen --help`: admin CLI (`init`, `user create|passwd`, `demo`, `backup`)
+- Reset a dev database: delete `data/kaizen.db*`, then `make migrate seed`
 
 Always run `make check` before committing. Tests and ruff must be green.
 
@@ -35,6 +36,15 @@ Always run `make check` before committing. Tests and ruff must be green.
 8. **No raw SQL strings.** Use SQLModel/SQLAlchemy expressions.
 9. New tables: add the model, import it in `app/models.py`, autogenerate a migration, review
    it, and keep `tests/test_migrations.py` green.
+10. **Wiring lives in `app/bootstrap.py`** (clock, secret pepper, metric providers). The web
+    app and the CLI both call `bootstrap.setup()`; the Phase 3 AI runner must too.
+11. **Cross-module numbers go through `app.core.metrics`.** To expose a new metric, add a
+    provider in the owning module's `metrics.py` and register it in `bootstrap`.
+12. **The assistant layer** (`app/assistant/`) only calls module `api.py` facades. Phase 1 is
+    a deterministic grammar (`commands.py`); Phase 3 adds LLM tool use next to it. Tools
+    must map 1:1 onto service functions and their Pydantic input schemas.
+13. Demo data (`app/seed/demo.py`) goes through services. Wrap clock changes in
+    `clock.preserved()`; never call `clock.freeze(None)` from app code.
 
 ## Web / frontend
 
@@ -47,10 +57,19 @@ Always run `make check` before committing. Tests and ruff must be green.
 - Reuse macros from `app/web/templates/_hud.html` and design tokens from `app/static/css/app.css`.
   Mobile-first; touch targets ≥ 48px; numbers in the mono font.
 - Templates live in `app/modules/<mod>/templates/<mod>/`, shared ones in `app/web/templates/`.
+- Import form macros **with context**: `{% from "_forms.html" import csrf, field with context %}`.
+- HUD panels are independently refreshable: `dashboard/read.py:PANELS` + `/hud/panel/<name>`.
+  A write that should refresh the HUD sends `HX-Trigger: kaizen:data-changed`.
+- Don't put `id=` on elements whose attributes JS changes at runtime (e.g. Chart.js canvases):
+  HTMX copies attributes between same-id elements on swap, which trips the CSP. Use
+  `data-*` hooks instead.
+- Colour semantics: azure = normal/primary, amber (`--warn`) = due soon / slightly over,
+  red (`--bad`) = overdue / well over, green (`--ok`) = on target / done.
 
 ## Testing
 
-- `tests/conftest.py` gives `app`, `client` (HTTPS test client), `session`, and auth helpers.
+- `tests/conftest.py` gives `app`, `client` (HTTPS test client), `session`, `user`,
+  `auth_client` (logged in) and `csrf` (that session's token).
 - Service tests call services directly with a session; route tests go through the client.
 - Freeze time with `clock.freeze(dt)`; the `app` fixture resets it.
 
@@ -58,5 +77,7 @@ Always run `make check` before committing. Tests and ruff must be green.
 
 - Python 3.12, type hints everywhere, ruff (line length 100).
 - Small focused commits with imperative messages ("Add meal logging service").
+- Visual changes: check phone (390 px), tablet (768 px), laptop (1440 px) and wall
+  (1920×1080, must fit one screen) with Playwright screenshots before committing.
 - Keep docs (README, SECURITY.md, PLAN.md) in sync when behaviour changes.
 - No tool, assistant or generator attribution anywhere in the repo, commits or PRs.
