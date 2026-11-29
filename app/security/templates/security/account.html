@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_hud.html" import panel %}
+{% block content %}
+<div class="stack">
+  {% call panel("AC", "Signed-in devices", meta="%d active"|format(sessions|length)) %}
+    <ul class="rows">
+      {% for s in sessions %}
+      <li class="row">
+        <div class="row__main">
+          <span class="row__title">{{ s.label or (s.user_agent[:60] or "Unknown device") }}</span>
+          <span class="row__sub mono dim">since {{ s.created_at|date("%d %b %Y") }} · seen {{ s.last_seen_at|date("%d %b") }} {{ s.last_seen_at|time }}</span>
+        </div>
+        {% if s.id == current_id %}<span class="chip chip--ok">This device</span>{% endif %}
+        <form method="post" action="/account/sessions/{{ s.id }}/revoke">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <button class="btn btn--sm btn--ghost" type="submit">Sign out</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  {% endcall %}
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <button class="btn btn--danger btn--block" type="submit">Sign out of this device</button>
+  </form>
+  <p class="dim small-print">Password changes and new users are done from the server: <code>kaizen user passwd</code>.</p>
+</div>
+{% endblock %}

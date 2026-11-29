@@ -1,0 +1,23 @@
+{
+  "name": "Kaizen",
+  "short_name": "Kaizen",
+  "description": "Personal HUD: fuel, training, goals and deadlines.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0c0b",
+  "theme_color": "#0a0c0b",
+  "icons": [
+    { "src": "/static/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Log meal", "url": "/log#meal" },
+    { "name": "Log set", "url": "/training" },
+    { "name": "Log weight", "url": "/log#weight" }
+  ]
+}

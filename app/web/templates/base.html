@@ -33,6 +33,7 @@
         <span class="dim">W{{ n.strftime("%V") }}</span>
       </div>
       {% block topbar_actions %}{% endblock %}
+      <a class="topbar__acct" href="/account" aria-label="Account and devices">{{ icon("logout") }}</a>
     </header>
 
     {% set nav_items = [
