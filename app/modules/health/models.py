@@ -97,3 +97,133 @@ class NutritionTarget(SQLModel, table=True):
     carbs_g: float
     fat_g: float
     created_at: datetime = created_at_field()
+
+
+# --------------------------------------------------------------------------- training
+
+
+class MuscleGroup(StrEnum):
+    chest = "chest"
+    back = "back"
+    legs = "legs"
+    shoulders = "shoulders"
+    arms = "arms"
+    core = "core"
+    full_body = "full_body"
+    cardio = "cardio"
+
+
+class Exercise(SQLModel, table=True):
+    __tablename__ = "health_exercises"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    name: str = Field(max_length=80)
+    muscle_group: MuscleGroup = Field(default=MuscleGroup.full_body, max_length=16)
+    is_key_lift: bool = Field(default=False)
+    archived: bool = Field(default=False)
+    notes: str | None = Field(default=None, max_length=300)
+    created_at: datetime = created_at_field()
+    updated_at: datetime = updated_at_field()
+
+
+class Routine(SQLModel, table=True):
+    """A workout template, e.g. 'Push A'."""
+
+    __tablename__ = "health_routines"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    name: str = Field(max_length=60)
+    notes: str | None = Field(default=None, max_length=300)
+    position: int = Field(default=0)
+    archived: bool = Field(default=False)
+    created_at: datetime = created_at_field()
+    updated_at: datetime = updated_at_field()
+
+    items: list["RoutineItem"] = Relationship(
+        back_populates="routine",
+        sa_relationship_kwargs={
+            "order_by": "RoutineItem.position",
+            "cascade": "all, delete-orphan",
+            "lazy": "selectin",
+        },
+    )
+
+
+class RoutineItem(SQLModel, table=True):
+    __tablename__ = "health_routine_items"
+
+    id: int | None = Field(default=None, primary_key=True)
+    routine_id: int = Field(foreign_key="health_routines.id", index=True, ondelete="CASCADE")
+    exercise_id: int = Field(foreign_key="health_exercises.id", index=True)
+    position: int = Field(default=0)
+    target_sets: int = Field(default=3)
+    rep_min: int = Field(default=8)
+    rep_max: int = Field(default=12)
+
+    routine: Routine = Relationship(back_populates="items")
+    exercise: Exercise = Relationship(sa_relationship_kwargs={"lazy": "joined"})
+
+
+class WorkoutSession(SQLModel, table=True):
+    __tablename__ = "health_workout_sessions"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    routine_id: int | None = Field(
+        default=None, foreign_key="health_routines.id", index=True, ondelete="SET NULL"
+    )
+    title: str = Field(max_length=60)
+    started_at: datetime = utc_field(index=True)
+    ended_at: datetime | None = utc_field(nullable=True)
+    notes: str | None = Field(default=None, max_length=500)
+    created_at: datetime = created_at_field()
+
+    sets: list["WorkoutSet"] = Relationship(
+        back_populates="session",
+        sa_relationship_kwargs={
+            "order_by": "WorkoutSet.set_index",
+            "cascade": "all, delete-orphan",
+            "lazy": "selectin",
+        },
+    )
+
+    @property
+    def is_active(self) -> bool:
+        return self.ended_at is None
+
+
+class WorkoutSet(SQLModel, table=True):
+    __tablename__ = "health_sets"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(
+        foreign_key="health_workout_sessions.id", index=True, ondelete="CASCADE"
+    )
+    exercise_id: int = Field(foreign_key="health_exercises.id", index=True)
+    set_index: int = Field(default=0)
+    weight_kg: float
+    reps: int
+    rpe: float | None = None
+    is_warmup: bool = Field(default=False)
+    created_at: datetime = created_at_field()
+
+    session: WorkoutSession = Relationship(back_populates="sets")
+    exercise: Exercise = Relationship(sa_relationship_kwargs={"lazy": "joined"})
+
+    @property
+    def volume(self) -> float:
+        return self.weight_kg * self.reps
+
+
+class BodyWeight(SQLModel, table=True):
+    __tablename__ = "health_body_weights"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    measured_at: datetime = utc_field(index=True)
+    weight_kg: float
+    note: str | None = Field(default=None, max_length=200)
+    created_at: datetime = created_at_field()

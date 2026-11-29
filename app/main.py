@@ -81,11 +81,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     from app.modules.dashboard.routes import router as dashboard_router
     from app.modules.health.routes.nutrition import router as nutrition_router
+    from app.modules.health.routes.training import router as training_router
     from app.security.routes import router as security_router
 
     app.include_router(security_router)
     app.include_router(dashboard_router)
     app.include_router(nutrition_router)
+    app.include_router(training_router)
     return app
 
 

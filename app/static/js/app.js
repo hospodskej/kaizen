@@ -390,7 +390,30 @@
     }
   });
 
+  // +/- steppers for weight and reps
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-step]");
+    if (!btn) return;
+    const input = btn.closest("form").querySelector(`[name="${btn.dataset.for}"]`);
+    const step = parseFloat(btn.dataset.step);
+    const next = Math.max(parseFloat(input.min || "0"), (parseFloat(input.value) || 0) + step);
+    input.value = Number.isInteger(step) ? String(Math.round(next)) : String(Math.round(next * 100) / 100);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  // Rest timers: time since the last set of each exercise.
+  function restTimers() {
+    document.querySelectorAll("[data-rest-since]").forEach((form) => {
+      const out = form.querySelector("[data-rest]");
+      if (!out) return;
+      const secs = Math.max(0, Math.floor((Date.now() - Date.parse(form.dataset.restSince)) / 1000));
+      out.textContent = secs < 3600 ? `· rest ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "";
+    });
+  }
+  window.setInterval(restTimers, 1000);
+
   function init(root) {
+    restTimers();
     massChart(root);
     root.querySelectorAll("[data-portion]").forEach(portion);
     root.querySelectorAll("[data-macro-calc]").forEach(macroCalc);

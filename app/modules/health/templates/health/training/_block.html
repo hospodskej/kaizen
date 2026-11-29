@@ -1,0 +1,59 @@
+{# One exercise inside a session. Swapped in place by HTMX after each set. #}
+{% from "_forms.html" import csrf with context %}
+{% set ex = b.exercise %}
+{% set sug = b.suggestion or (0, 8) %}
+<section class="block{% if b.done %} is-done{% endif %}{% if pr %} is-pr{% endif %}" id="ex-{{ ex.id }}">
+  <header class="block__head">
+    <h2 class="block__name">{{ ex.name }}</h2>
+    {% if b.target_sets %}<span class="block__target mono">{{ b.work_sets|length }}/{{ b.target_sets }} × {{ b.rep_min }}{% if b.rep_max != b.rep_min %}–{{ b.rep_max }}{% endif %}</span>{% endif %}
+    {% if b.best_e1rm %}<span class="block__best mono dim">best {{ b.best_e1rm|num(1) }}</span>{% endif %}
+  </header>
+  {% if b.last_time %}
+  <div class="block__last mono"><span class="dim">LAST</span>{% for s in b.last_time %}<span>{{ '%g'|format(s.weight_kg) }}×{{ s.reps }}</span>{% endfor %}</div>
+  {% endif %}
+  {% if pr %}<div class="block__pr" role="status">⚡ New best e1RM</div>{% endif %}
+  {% if error %}<div class="flash flash--error">{{ error }}</div>{% endif %}
+  {% if b.sets %}
+  <ol class="sets">
+    {% for s in b.sets %}
+    <li class="set{% if s.is_warmup %} is-warmup{% endif %}{% if new_id == s.id %} is-new{% endif %}">
+      <span class="set__n mono">{{ "W" if s.is_warmup else loop.index }}</span>
+      <span class="set__load mono"><b>{{ '%g'|format(s.weight_kg) }}</b><small>kg</small> × <b>{{ s.reps }}</b></span>
+      <span class="set__rpe mono dim">{% if s.rpe %}@{{ '%g'|format(s.rpe) }}{% endif %}</span>
+      <form method="post" action="/training/sets/{{ s.id }}/delete" hx-post="/training/sets/{{ s.id }}/delete" hx-target="#ex-{{ ex.id }}" hx-swap="outerHTML">
+        {{ csrf() }}<button class="icon-btn icon-btn--sm" type="submit" aria-label="Delete set">×</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  <form class="setform" method="post" action="/training/sessions/{{ ws.id }}/sets"
+        hx-post="/training/sessions/{{ ws.id }}/sets" hx-target="#ex-{{ ex.id }}" hx-swap="outerHTML"
+        {% if b.sets %}data-rest-since="{{ b.sets[-1].created_at.isoformat() }}"{% endif %}>
+    {{ csrf() }}
+    <input type="hidden" name="exercise_id" value="{{ ex.id }}">
+    <div class="stepper">
+      <button type="button" class="stepper__btn" data-step="-2.5" data-for="weight_kg" aria-label="Less weight">−</button>
+      <label class="stepper__field"><span class="field__label">kg</span>
+        <input class="input input--step" type="number" name="weight_kg" value="{{ '%g'|format(sug[0]) }}" min="0" max="1000" step="any" inputmode="decimal" required></label>
+      <button type="button" class="stepper__btn" data-step="2.5" data-for="weight_kg" aria-label="More weight">+</button>
+    </div>
+    <div class="stepper">
+      <button type="button" class="stepper__btn" data-step="-1" data-for="reps" aria-label="Fewer reps">−</button>
+      <label class="stepper__field"><span class="field__label">reps</span>
+        <input class="input input--step" type="number" name="reps" value="{{ sug[1] }}" min="1" max="200" step="1" inputmode="numeric" required></label>
+      <button type="button" class="stepper__btn" data-step="1" data-for="reps" aria-label="More reps">+</button>
+    </div>
+    <div class="setform__opts">
+      <div class="seg seg--rpe" role="radiogroup" aria-label="RPE">
+        {% for v in ["", "7", "8", "9", "10"] %}
+        <input type="radio" id="rpe-{{ ex.id }}-{{ v or 'none' }}" name="rpe" value="{{ v }}"{% if not v %} checked{% endif %}>
+        <label for="rpe-{{ ex.id }}-{{ v or 'none' }}">{{ ("RPE " ~ v) if v else "—" }}</label>
+        {% endfor %}
+      </div>
+      <label class="check"><input type="checkbox" name="is_warmup"> warm-up</label>
+    </div>
+    <button class="btn btn--block setform__go" type="submit">+ Set <span class="rest mono" data-rest></span></button>
+  </form>
+</section>
+{% if oob %}{% include "health/training/_summary.html" %}{% endif %}

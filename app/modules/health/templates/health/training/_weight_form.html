@@ -1,0 +1,17 @@
+{% from "_forms.html" import csrf with context %}
+<form class="form" method="post" action="/training/weight">
+  {{ csrf() }}
+  <input type="hidden" name="return_to" value="{{ weight_return or '/training/weight' }}">
+  <div class="portion__grams">
+    <input class="input input--big" type="number" name="weight_kg" min="20" max="400" step="0.1" inputmode="decimal" required placeholder="{{ '%.1f'|format(trend.latest) if trend and trend.latest else '80.0' }}" aria-label="Weight in kg">
+    <span class="portion__unit">kg</span>
+  </div>
+  <details class="portion__more">
+    <summary>Time &amp; note</summary>
+    <div class="form-row">
+      <label class="field"><span class="field__label">When</span><input class="input" type="datetime-local" name="measured_at" value="{{ now_value or '' }}"></label>
+      <label class="field"><span class="field__label">Note</span><input class="input" name="note" maxlength="200"></label>
+    </div>
+  </details>
+  <button class="btn btn--block" type="submit">Log weight</button>
+</form>

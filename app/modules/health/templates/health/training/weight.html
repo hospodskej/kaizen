@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_hud.html" import panel, delta, empty %}
+{% from "_forms.html" import csrf with context %}
+{% block head_scripts %}<script src="{{ static('vendor/chart.umd.min.js') }}" defer></script>{% endblock %}
+{% block content %}
+{% include "health/training/_tabs.html" %}
+{% set m = trend %}
+<div class="cols">
+  {% call panel("01", "Weigh in") %}
+    {% include "health/training/_weight_form.html" %}
+  {% endcall %}
+  {% call panel("02", "Trend", meta="90 days", cls="hud__mass") %}
+    {% if m.latest is not none %}
+    <div class="mass">
+      <div class="mass__now">
+        <span class="mass__value">{{ m.latest|num(1) }}<small>kg</small></span>
+        <span class="mass__deltas">{{ delta(m.delta_7d, " kg", 1, "down", "7d") }} {{ delta(m.delta_28d, " kg", 1, "down", "28d") }}</span>
+        <span class="dim mono">7d avg {{ m.avg7|num(1) }}</span>
+      </div>
+      <div class="mass__chart"><canvas id="mass-chart" aria-label="Body weight trend" role="img"></canvas></div>
+    </div>
+    <script type="application/json" id="mass-data">{{ {"labels": m.labels, "values": m.values, "avg": m.avg_series}|tojson }}</script>
+    {% else %}{{ empty("No weigh-ins yet.") }}{% endif %}
+  {% endcall %}
+</div>
+<h2 class="subhead">Log</h2>
+<div class="panel"><div class="panel__body">
+  <ul class="rows">
+    {% for w in rows %}
+    <li class="row">
+      <span class="row__main">
+        <span class="row__title mono">{{ w.measured_at|date("%a %d %b") }} · {{ w.measured_at|time }}</span>
+        {% if w.note %}<span class="row__sub dim">{{ w.note }}</span>{% endif %}
+      </span>
+      <span class="row__num">{{ w.weight_kg|num(1) }}<small>kg</small></span>
+      <form method="post" action="/training/weight/{{ w.id }}/delete" data-confirm="Delete this weigh-in?">{{ csrf() }}<button class="icon-btn icon-btn--sm" type="submit" aria-label="Delete">×</button></form>
+    </li>
+    {% else %}<li class="empty">Nothing logged.</li>{% endfor %}
+  </ul>
+</div></div>
+{% endblock %}

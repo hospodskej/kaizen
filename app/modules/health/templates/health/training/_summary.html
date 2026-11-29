@@ -1,0 +1,11 @@
+{% from "_hud.html" import delta %}
+<dl class="readouts readouts--compact" id="session-summary"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div><dt>Sets</dt><dd>{{ summary.sets }}</dd></div>
+  <div><dt>Volume</dt><dd>{{ (summary.volume_kg / 1000)|num(2) }}<small>t</small></dd></div>
+  <div><dt>Time</dt><dd>{{ (summary.duration_min or 0)|num }}<small>min</small></dd></div>
+  {% if ws is defined and ws.is_active and summary.volume_delta_pct is not none %}
+  <div><dt>Of last</dt><dd>{{ (100 + summary.volume_delta_pct)|round|int }}<small>%</small></dd></div>
+  {% else %}
+  <div><dt>Δ Vol</dt><dd>{{ delta(summary.volume_delta_pct, "%", 0) }}</dd></div>
+  {% endif %}
+</dl>

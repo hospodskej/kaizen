@@ -1,0 +1,6 @@
+<nav class="tabs" aria-label="Training sections">
+  <a href="/training"{% if tab == "sessions" %} class="is-active"{% endif %}>Sessions</a>
+  <a href="/training/routines"{% if tab == "routines" %} class="is-active"{% endif %}>Routines</a>
+  <a href="/training/exercises"{% if tab == "exercises" %} class="is-active"{% endif %}>Exercises</a>
+  <a href="/training/weight"{% if tab == "weight" %} class="is-active"{% endif %}>Weight</a>
+</nav>
