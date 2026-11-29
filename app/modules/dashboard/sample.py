@@ -5,6 +5,8 @@ from datetime import timedelta
 
 from app.core import clock
 from app.modules.dashboard.viewmodels import (
+    BriefingVM,
+    BriefLine,
     DeadlinesVM,
     DeadlineVM,
     FuelVM,
@@ -36,6 +38,16 @@ def sample_hud() -> HudVM:
         avg.append(round(sum(window) / len(window), 2) if window else None)
 
     return HudVM(
+        briefing=BriefingVM(
+            greeting="Good evening, Pavel.",
+            alert=True,
+            lines=[
+                BriefLine("One deadline is overdue: ", "alert", "Expense report Q3"),
+                BriefLine("Due today: ", "warn", "Linear algebra problem set 6"),
+                BriefLine("766 kcal and 39 g protein left for today.", "info"),
+                BriefLine("Bench press e1RM is up 2.5 kg. New best.", "ok"),
+            ],
+        ),
         fuel=FuelVM(
             kcal=1684,
             protein=141,

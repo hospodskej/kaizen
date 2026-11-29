@@ -1,0 +1,29 @@
+{# Assistant stage: animated core, briefing and command bar. #}
+{% set b = vm.briefing %}
+{% set n = now_local() %}
+<section class="stage hud__stage{% if b.alert %} is-alert{% endif %}" aria-label="Assistant">
+  <div class="core" aria-hidden="true">
+    <canvas class="core__canvas" data-core data-alert="{{ 1 if b.alert else 0 }}"></canvas>
+    <div class="core__rim"></div>
+  </div>
+  <div class="stage__brief">
+    <div class="stage__time">
+      <span class="stage__clock mono" data-clock>{{ n.strftime("%H:%M") }}</span>
+      <span class="stage__date">{{ n.strftime("%A %d %B").upper() }}</span>
+      <span class="stage__status"><i class="pulse-dot"></i>ONLINE</span>
+    </div>
+    <h1 class="stage__greet">{{ b.greeting }}</h1>
+    <ul class="brief">
+      {% for l in b.lines %}
+      <li class="brief__line is-{{ l.tone }}"><i class="brief__dot"></i><span>{{ l.text }}{% if l.strong %}<b>{{ l.strong }}</b>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    <form class="cmd" method="post" action="/assistant" autocomplete="off" role="search">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <span class="cmd__prompt" aria-hidden="true">›</span>
+      <input class="cmd__input" name="q" maxlength="200" aria-label="Command"
+             placeholder="200g chicken · weight 82.4 · task Call mum fri">
+      <button class="cmd__go" type="submit" aria-label="Run">↵</button>
+    </form>
+  </div>
+</section>

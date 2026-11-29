@@ -116,12 +116,17 @@ reps ≤ 12), key-lift progress series, deadline buckets (overdue / today / next
 - `/goals`, `/tasks` – list + edit + quick toggle
 - `/login`, `/logout`
 
-Design direction: dark "instrument panel" HUD — graphite background, amber signal colour
-for primary data, phosphor green for "on target", red for overdue. Condensed display face +
-monospace numerals (self-hosted OFL fonts), bracketed panel corners, tick-mark scales on
-gauges. Every metric shows its **Δ** (kaizen = continuous improvement): vs yesterday, last
-week, last session. Mobile-first single column → 2/3 columns → 4-column wall layout with
-fluid type (`clamp()`).
+Design direction (revised): **assistant-centric**. The HUD is built around an animated
+assistant core: a glowing amber orb of rotating tick rings, fragmented light streaks and a
+slowly turning 3D neural mesh whose synapses fire signals (canvas, paused when hidden,
+static under reduced-motion). Next to it the assistant **briefs** you in plain language
+(greeting, overdue/today deadlines, fuel left, new bests) and offers a **command bar**.
+In Phase 1 the bar understands a small deterministic grammar (`200g chicken`,
+`weight 82.4`, `task Call mum fri`); in Phase 3 the same bar routes to the AI assistant.
+Data panels (fuel, training, deadlines, goals, mass) orbit the core: translucent holographic
+panels, amber signal colour, cyan for neural/info, green on target, red overdue. Every metric
+shows its **Δ** (kaizen = continuous improvement). Phone: core + briefing on top, panels
+below. Laptop: core in the centre column. Wall (≥1800 px): four columns, fits 1080p.
 
 ## Security (summary — full version in SECURITY.md)
 
