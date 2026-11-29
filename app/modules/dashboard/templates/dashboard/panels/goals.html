@@ -1,0 +1,21 @@
+{% from "_hud.html" import panel, segments, empty %}
+{% call panel("04", "Goals", meta=("%d active"|format(vm.goals|length)), cls="hud__goals", href="/plan/goals", id="p-goals") %}
+  {% if vm.goals %}
+  <ul class="goals">
+    {% for g in vm.goals %}
+    <li class="goal{% if g.frac >= 1 %} is-done{% endif %}">
+      <div class="goal__head">
+        <span class="goal__title">{{ g.title }}</span>
+        <span class="goal__pct mono">{{ (hud.clamp01(g.frac) * 100)|round|int }}<small>%</small></span>
+      </div>
+      {{ segments(g.frac, 24, "goal__segs") }}
+      <div class="goal__meta">
+        <span class="mono">{{ g.current|num(1) }} → {{ g.target|num(1) }} {{ g.unit }}</span>
+        {% if g.linked %}<span class="goal__src" title="Updates automatically">⟲ {{ g.source_label }}</span>{% endif %}
+        {% if g.days_left is not none %}<span class="goal__due mono{% if g.days_left < 14 %} is-soon{% endif %}">T−{{ g.days_left }}d</span>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}{{ empty("No active goals.", "/plan/goals", "Set one") }}{% endif %}
+{% endcall %}
