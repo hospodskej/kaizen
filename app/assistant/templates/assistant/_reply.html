@@ -1,0 +1,7 @@
+<div class="reply reply--{{ r.tone }}" role="status">
+  <div class="reply__q mono">› {{ q }}</div>
+  <div class="reply__a">{{ r.text }}{% if r.link %} <a class="link" href="{{ r.link[1] }}">{{ r.link[0] }}</a>{% endif %}</div>
+  {% if r.hints %}
+  <div class="reply__hints">{% for h in r.hints %}<button type="button" class="chip-btn" data-cmd="{{ h }}">{{ h }}</button>{% endfor %}</div>
+  {% endif %}
+</div>

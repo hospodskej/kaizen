@@ -5,8 +5,8 @@
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   function massChart(root) {
-    const canvas = root.querySelector("#mass-chart");
-    const dataEl = root.querySelector("#mass-data");
+    const canvas = root.querySelector("[data-mass-chart]");
+    const dataEl = root.querySelector("[data-mass-data]");
     if (!canvas || !dataEl || !window.Chart || canvas.dataset.ready) return;
     canvas.dataset.ready = "1";
     const d = JSON.parse(dataEl.textContent);
@@ -429,6 +429,43 @@
     src.addEventListener("change", update);
     update();
   }
+
+  // Command bar: clear on success, example chips fill + run, "/" focuses the bar.
+  document.addEventListener("htmx:afterRequest", (e) => {
+    const form = e.detail.elt;
+    if (form.matches && form.matches("[data-cmd-form]") && e.detail.successful) {
+      const input = form.querySelector("[name=q]");
+      input.dataset.last = input.value;
+      input.value = "";
+    }
+  });
+  document.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-cmd]");
+    if (!chip) return;
+    const form = document.querySelector("[data-cmd-form]");
+    if (!form) return;
+    form.querySelector("[name=q]").value = chip.dataset.cmd;
+    form.querySelector("[name=q]").focus();
+  });
+  document.addEventListener("keydown", (e) => {
+    const input = document.querySelector("[data-cmd-form] [name=q]");
+    if (!input) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (e.key === "/" && !typing) { e.preventDefault(); input.focus(); }
+    if (e.key === "ArrowUp" && document.activeElement === input && !input.value && input.dataset.last) {
+      input.value = input.dataset.last;
+    }
+    if (e.key === "Escape" && document.activeElement === input) input.blur();
+  });
+
+  // Free Chart.js instances before HTMX replaces their canvas (long-running wall display).
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (!window.Chart) return;
+    e.detail.target.querySelectorAll("canvas").forEach((c) => {
+      const chart = window.Chart.getChart(c);
+      if (chart) chart.destroy();
+    });
+  });
 
   function init(root) {
     root.querySelectorAll("[data-goal-form]").forEach(goalForm);

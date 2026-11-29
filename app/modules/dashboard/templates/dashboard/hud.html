@@ -1,13 +1,19 @@
 {% extends "base.html" %}
 {% block body_class %}page-hud{% endblock %}
 {% block head_scripts %}<script src="{{ static('vendor/chart.umd.min.js') }}" defer></script>{% endblock %}
+{% macro slot(name, template) -%}
+<div class="hud__slot hud__{{ name }}" id="slot-{{ name }}"
+  {%- if live %} hx-get="/hud/panel/{{ name }}" hx-trigger="kaizen:data-changed from:body, every 300s" hx-swap="innerHTML"{% endif %}>
+  {% include template %}
+</div>
+{%- endmacro %}
 {% block content %}
 <div class="hud">
   {% include "dashboard/stage.html" %}
-  {% include "dashboard/panels/fuel.html" %}
-  {% include "dashboard/panels/training.html" %}
-  {% include "dashboard/panels/deadlines.html" %}
-  {% include "dashboard/panels/goals.html" %}
-  {% include "dashboard/panels/mass.html" %}
+  {{ slot("fuel", "dashboard/panels/fuel.html") }}
+  {{ slot("train", "dashboard/panels/training.html") }}
+  {{ slot("deadlines", "dashboard/panels/deadlines.html") }}
+  {{ slot("goals", "dashboard/panels/goals.html") }}
+  {{ slot("mass", "dashboard/panels/mass.html") }}
 </div>
 {% endblock %}

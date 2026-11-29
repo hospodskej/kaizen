@@ -7,8 +7,8 @@ import sys
 
 from sqlmodel import Session
 
+from app import bootstrap
 from app.config import get_settings
-from app.core import clock
 from app.core.errors import DomainError
 from app.db import make_engine
 from app.security import service as auth
@@ -17,7 +17,7 @@ from app.security.passwords import MIN_PASSWORD_LENGTH
 
 def _session() -> Session:
     settings = get_settings()
-    clock.configure(settings.tz)
+    bootstrap.setup(settings)
     return Session(make_engine(settings.database_url))
 
 
@@ -87,6 +87,32 @@ def cmd_init(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    """Load the demo dataset into a user (default: the first one) that has no data."""
+    from sqlmodel import col, select
+
+    from app.modules.health.seed import seed_food_library
+    from app.security.models import User
+    from app.seed.demo import _has_data, load_demo
+
+    with _session() as db:
+        seed_food_library(db)
+        stmt = select(User).order_by(col(User.id))
+        if args.username:
+            stmt = stmt.where(User.username == args.username.lower())
+        user = db.exec(stmt).first()
+        if user is None:
+            print(
+                "error: no such user; create one with: kaizen user create <name>", file=sys.stderr
+            )
+            return 1
+        if _has_data(db, user.id):  # type: ignore[arg-type]
+            print(f"User {user.username!r} already has data; not loading the demo.")
+            return 1
+        print(load_demo(db, user))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kaizen", description="Kaizen administration")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -96,6 +122,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--demo-if-empty", action="store_true", help="load demo data into an empty database"
     )
     p_init.set_defaults(func=cmd_init)
+
+    p_demo = sub.add_parser("demo", help="load realistic demo data into an empty account")
+    p_demo.add_argument("username", nargs="?", help="defaults to the first user")
+    p_demo.set_defaults(func=cmd_demo)
 
     p_user = sub.add_parser("user", help="manage the login user")
     user_sub = p_user.add_subparsers(dest="user_command", required=True)

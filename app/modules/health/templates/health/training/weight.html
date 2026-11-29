@@ -17,9 +17,9 @@
         <span class="mass__deltas">{{ delta(m.delta_7d, " kg", 1, "down", "7d") }} {{ delta(m.delta_28d, " kg", 1, "down", "28d") }}</span>
         <span class="dim mono">7d avg {{ m.avg7|num(1) }}</span>
       </div>
-      <div class="mass__chart"><canvas id="mass-chart" aria-label="Body weight trend" role="img"></canvas></div>
+      <div class="mass__chart"><canvas data-mass-chart aria-label="Body weight trend" role="img"></canvas></div>
     </div>
-    <script type="application/json" id="mass-data">{{ {"labels": m.labels, "values": m.values, "avg": m.avg_series}|tojson }}</script>
+    <script type="application/json" data-mass-data>{{ {"labels": m.labels, "values": m.values, "avg": m.avg_series}|tojson }}</script>
     {% else %}{{ empty("No weigh-ins yet.") }}{% endif %}
   {% endcall %}
 </div>

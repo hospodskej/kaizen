@@ -1,0 +1,7 @@
+{% set b = vm.briefing %}
+<h1 class="stage__greet">{{ b.greeting }}</h1>
+<ul class="brief">
+  {% for l in b.lines %}
+  <li class="brief__line is-{{ l.tone }}"><i class="brief__dot"></i><span>{{ l.text }}{% if l.strong %}<b>{{ l.strong }}</b>{% endif %}</span></li>
+  {% endfor %}
+</ul>

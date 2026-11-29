@@ -92,6 +92,3 @@ def register() -> None:
             "health.workouts_7d", "Workouts (last 7 d)", "sessions", _workouts_7d
         )
     )
-
-
-register()
