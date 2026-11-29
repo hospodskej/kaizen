@@ -42,3 +42,14 @@ def test_versioned_static_is_immutable(client):
 def test_api_docs_disabled(client):
     for url in ("/docs", "/redoc", "/openapi.json"):
         assert client.get(url).status_code in (303, 404)
+
+
+def test_cli_backup(tmp_path, monkeypatch, settings, app):
+    from app import cli
+    from app.config import get_settings
+
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    get_settings.cache_clear()
+    dest = tmp_path / "copy.db"
+    assert cli.main(["backup", str(dest)]) == 0
+    assert dest.exists() and dest.stat().st_size > 0

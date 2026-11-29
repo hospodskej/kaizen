@@ -1,5 +1,10 @@
 # Kaizen — Phase 1 Plan
 
+> **Status:** Phase 1 is complete (milestones 1–7). Changes made during the build: an
+> assistant-centric HUD with a command bar (deterministic grammar now, AI in Phase 3), an
+> electric-azure palette, independently refreshable HUD panels (a head start on Phase 4),
+> and a `kaizen backup` command.
+
 A self-hosted personal HUD: nutrition, training, goals and deadlines in one place.
 Phase 1 = core + dashboard with manual entry. Phases 2–4 (calendar sync, AI assistant,
 voice/kiosk) must plug in without rewrites.
@@ -17,7 +22,7 @@ voice/kiosk) must plug in without rewrites.
 
 ```
             ┌──────────── HTTP (Jinja2 + HTMX) ────────────┐   Phase 3: AI tool adapters
- browser ──▶│ routes (thin): parse form → schema → service │◀── (LLM tool calls)  call the
+ browser ──▶│ routes (thin): parse form → schema → service │◀── (LLM tool use) call the  
             └───────────────────────┬──────────────────────┘    same service functions
                                     ▼
             ┌──────────── service layer (plain Python) ─────────────┐

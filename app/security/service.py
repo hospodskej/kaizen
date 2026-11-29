@@ -1,6 +1,7 @@
 """User and login-session services. Raw session tokens never touch the database."""
 
 import hashlib
+import hmac
 import secrets
 from datetime import timedelta
 
@@ -13,9 +14,20 @@ from app.security.passwords import hash_password, needs_rehash, verify_password
 
 TOUCH_INTERVAL = timedelta(minutes=5)
 
+# Server-side pepper for session-token hashes (KAIZEN_SECRET_KEY). A leaked database alone
+# cannot be matched against cookies, and rotating the key signs every device out.
+_pepper: bytes = b""
+
+
+def configure(secret_key: str) -> None:
+    global _pepper
+    _pepper = secret_key.encode()
+
 
 def _token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
+    if not _pepper:
+        raise RuntimeError("security.service.configure() was not called")
+    return hmac.new(_pepper, token.encode(), hashlib.sha256).hexdigest()
 
 
 def get_user_by_username(session: Session, username: str) -> User | None:
