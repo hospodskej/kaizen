@@ -89,6 +89,16 @@ def build_briefing(db: Session, uid: int, name: str) -> BriefingVM:
             protein = f"{left_p:.0f} g protein to go" if left_p > 5 else "protein target hit"
             lines.append(BriefLine(f"{kcal}, {protein}.", "ok" if left_p <= 5 else "info"))
 
+    drift = health.target_drift(db, uid)
+    if drift is not None:
+        lines.append(
+            BriefLine(
+                f"Your targets are {abs(drift):,.0f} kcal {'above' if drift < 0 else 'below'} "
+                "your current estimate. Refresh them in Fuel → Profile.",
+                "info",
+            )
+        )
+
     # Body weight trend
     w = health.weight_trend(db, uid, days=14)
     if w.delta_7d is not None and abs(w.delta_7d) >= 0.2:

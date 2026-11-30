@@ -9,3 +9,5 @@ __pycache__/
 *.db-shm
 *.db-wal
 .DS_Store
+# Personal profile (health data) stays local
+profile.toml

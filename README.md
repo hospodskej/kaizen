@@ -30,6 +30,10 @@ assistant and voice/kiosk mode come next. See [PLAN.md](PLAN.md).
 - **Fuel**: 157-food library (macros per 100 g), search ranked by what you eat most,
   search → tap → grams → log in a few seconds. Day view, editable entries, your own foods.
   Daily targets with history (past days are judged against the targets of that day).
+  A body profile suggests targets: Mifflin–St Jeor BMR × activity, adjusted for your aim
+  (aggressive cut, cut, maintain or bulk), with protein and fat scaled to a healthy
+  reference weight. It follows your 7-day average weight, and the briefing tells you when
+  your targets have drifted.
   Macros are snapshotted per entry, so editing a food never rewrites history.
 - **Training**: routines with target sets and rep ranges. Live sessions show last time's
   numbers and suggest the next load. One tap logs a set (with +/− steppers, RPE and warm-up
@@ -59,7 +63,18 @@ That one command:
    demo data into the empty account,
 5. serves the app on <http://127.0.0.1:8000> with auto-reload.
 
-Want an empty account instead of demo data? Create the user before the first `make dev`:
+**Your own setup instead of demo data:** copy `profile.example.toml` to `profile.toml`
+(git-ignored) and fill in your body stats, routines, key lifts, goals and tasks. On a fresh
+setup `make dev` then applies it automatically, and also writes your time zone into `.env`.
+On an existing install, run:
+
+```bash
+uv run kaizen profile apply
+```
+
+It's safe to re-run: your profile and targets update, and nothing is duplicated.
+
+Want a completely empty account? Create the user before the first `make dev`:
 
 ```bash
 make setup env migrate
@@ -86,6 +101,7 @@ uv run kaizen --help
 | `kaizen init [--demo-if-empty]` | Idempotent first-run setup: food library, first user, optional demo data |
 | `kaizen user create <name>` | Create the login user (prompts for a password, min 12 chars) |
 | `kaizen user passwd <name>` | Change the password and sign out every device |
+| `kaizen profile apply [file]` | Set up or update an account from `profile.toml` |
 | `kaizen demo [name]` | Load demo data into an account that has no data yet |
 | `kaizen backup [path]` | Consistent copy of the SQLite database (safe while running) |
 

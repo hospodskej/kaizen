@@ -227,3 +227,43 @@ class BodyWeight(SQLModel, table=True):
     weight_kg: float
     note: str | None = Field(default=None, max_length=200)
     created_at: datetime = created_at_field()
+
+
+# --------------------------------------------------------------------------- body profile
+
+
+class Sex(StrEnum):
+    male = "male"
+    female = "female"
+
+
+class Activity(StrEnum):
+    """Daily activity including training (Mifflin-St Jeor multipliers)."""
+
+    sedentary = "sedentary"  # desk job, no training
+    desk_training = "desk_training"  # desk job + training 3-5x/week
+    active = "active"  # on your feet + training
+    very_active = "very_active"  # physical job or high training volume
+
+
+class Aim(StrEnum):
+    cut_aggressive = "cut_aggressive"
+    cut = "cut"
+    maintain = "maintain"
+    bulk = "bulk"
+
+
+class BodyProfile(SQLModel, table=True):
+    """Stats used to estimate energy needs and suggest daily targets (one row per user)."""
+
+    __tablename__ = "health_profiles"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", unique=True, index=True)
+    sex: Sex = Field(max_length=8)
+    birth_year: int
+    height_cm: float
+    activity: Activity = Field(default=Activity.desk_training, max_length=16)
+    aim: Aim = Field(default=Aim.maintain, max_length=16)
+    created_at: datetime = created_at_field()
+    updated_at: datetime = updated_at_field()

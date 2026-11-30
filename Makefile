@@ -17,8 +17,10 @@ env:
 migrate:
 	$(RUN) alembic upgrade head
 
+# Your profile.toml if present (see profile.example.toml), otherwise demo data.
 seed:
-	$(RUN) kaizen init --demo-if-empty
+	@if [ -f profile.toml ]; then $(RUN) kaizen profile apply profile.toml; \
+	else $(RUN) kaizen init --demo-if-empty; fi
 
 run:
 	$(RUN) uvicorn app.main:create_app --factory --host $(HOST) --port $(PORT) --reload

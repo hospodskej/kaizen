@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, field, select, errors_all with context %}
+{% from "_hud.html" import panel %}
+{% set tab = "profile" %}
+{% block content %}
+{% include "health/nutrition/_tabs.html" %}
+<div class="cols">
+  {% call panel("PR", "Body profile", meta="drives suggested targets") %}
+    <form class="form" method="post" action="/nutrition/profile">
+      {{ csrf() }}
+      {{ errors_all(errors) }}
+      <div class="form-row">
+        {{ select("sex", "Sex", sexes, (values.get("sex").value if values.get("sex").value is defined else values.get("sex")), errors) }}
+        {{ field("birth_year", "Birth year", values, errors, type="number", min=1900, max=2100, inputmode="numeric", required=true) }}
+        {{ field("height_cm", "Height cm", values, errors, type="number", step="any", min=100, max=250, inputmode="decimal", required=true) }}
+      </div>
+      {{ select("activity", "Activity (incl. training)", activities, (values.get("activity").value if values.get("activity").value is defined else values.get("activity")), errors) }}
+      {{ select("aim", "Aim", aims, (values.get("aim").value if values.get("aim").value is defined else values.get("aim")), errors) }}
+      <button class="btn btn--block" type="submit">Save profile</button>
+    </form>
+    <p class="small-print dim">Current weight comes from your weigh-ins{% if weight %}: <b class="mono">{{ weight[0]|num(1) }} kg</b> ({{ weight[1] }}){% else %}. <a class="link" href="/log#weight">Log one</a> to get suggestions{% endif %}.</p>
+  {% endcall %}
+
+  {% call panel("EN", "Energy estimate", meta=(("age %d"|format(est.age)) if est else "needs profile + weight")) %}
+    {% if est %}
+    <dl class="readouts readouts--energy">
+      <div><dt>BMR</dt><dd>{{ est.bmr|num }}<small>kcal</small></dd></div>
+      <div><dt>Maint.</dt><dd>{{ est.tdee|num }}<small>kcal</small></dd></div>
+      <div><dt>Target</dt><dd>{{ est.target_kcal|num }}<small>kcal</small></dd></div>
+      <div><dt>Pace</dt><dd>{{ est.weekly_change_kg|signed(1) }}<small>kg/wk</small></dd></div>
+    </dl>
+    <dl class="readouts readouts--macros">
+      <div><dt>Protein</dt><dd>{{ est.protein_g|num }}<small>g</small></dd></div>
+      <div><dt>Carbs</dt><dd>{{ est.carbs_g|num }}<small>g</small></dd></div>
+      <div><dt>Fat</dt><dd>{{ est.fat_g|num }}<small>g</small></dd></div>
+    </dl>
+    {% if current %}
+    <p class="small-print dim mono">Current targets: {{ current.kcal|num }} kcal · P {{ current.protein_g|num }} · C {{ current.carbs_g|num }} · F {{ current.fat_g|num }}</p>
+    {% endif %}
+    <form method="post" action="/nutrition/profile/apply-targets" class="form form--top">
+      {{ csrf() }}
+      <button class="btn btn--block" type="submit">Use these as my targets from today</button>
+    </form>
+    <details class="portion__more">
+      <summary>How it's calculated</summary>
+      <p class="small-print">Resting energy uses the Mifflin–St Jeor formula, multiplied by your activity level for maintenance. Aggressive cut: −1,000 kcal/day, but never more than 30% below maintenance. Protein and fat scale with a reference weight of {{ est.reference_weight_kg|num(1) }} kg (your weight capped at a BMI of 25 for your height), so they stay realistic at any size. Carbs fill the rest. As your weight changes, the estimate follows your 7-day average and the briefing tells you when to refresh your targets. These are estimates: adjust them if your weekly trend says otherwise.</p>
+    </details>
+    {% else %}
+    <p class="empty">Save your profile and log a weigh-in to get suggested targets.</p>
+    {% endif %}
+  {% endcall %}
+</div>
+{% endblock %}
