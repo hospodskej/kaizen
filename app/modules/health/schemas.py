@@ -9,7 +9,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.modules.health.models import Activity, Aim, MealType, MuscleGroup, Sex
+from app.modules.health.models import Activity, Aim, MealType, MuscleGroup, PhaseKind, Sex
 
 
 class _In(BaseModel):
@@ -236,6 +236,9 @@ class Composition:
     lean_kg: float  # fat-free mass (muscle + bone, or weight minus fat)
     fat_kg: float
     muscle_delta_28d: float | None = None
+    # False when a carb-cutting phase began between the two readings: smart scales read
+    # the water/glycogen drop as lost muscle for the first ~2 weeks.
+    muscle_delta_reliable: bool = True
 
 
 @dataclass
@@ -259,6 +262,30 @@ class ProfileIn(_In):
     )
     aim: Aim = Field(default=Aim.maintain, description="cut_aggressive, cut, maintain or bulk")
 
+    @field_validator("aim")
+    @classmethod
+    def _no_open_ended_psmf(cls, v: Aim) -> Aim:
+        if v == Aim.psmf:
+            raise ValueError("PSMF is planned as a time-boxed block, not a standing aim")
+        return v
+
+
+class PsmfPlanIn(_In):
+    start_date: date = Field(description="First PSMF day")
+    weeks: int = Field(default=8, ge=2, le=12, description="Length of the PSMF block")
+    break_weeks: int = Field(default=2, ge=1, le=4, description="Diet break at maintenance after")
+
+
+@dataclass
+class PhaseStatus:
+    kind: PhaseKind
+    start_date: date
+    end_date: date
+    day: int | None  # 1-based day today, None when upcoming
+    total_days: int
+    next_label: str  # what comes after, e.g. "Diet break" / "Aggressive cut"
+    next_date: date
+
 
 @dataclass
 class EnergyEstimate:
@@ -274,5 +301,6 @@ class EnergyEstimate:
     reference_weight_kg: float
     weekly_change_kg: float  # expected, negative = loss
     formula: str = "Mifflin-St Jeor"
+    aim: Aim = Aim.maintain
     lean_kg: float | None = None
     bmr_mifflin: float | None = None

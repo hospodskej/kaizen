@@ -155,6 +155,7 @@ def _readouts(db: Session, uid: int) -> dict[str, object]:
         "workout": workout(db, uid),
         "lifts": lifts(db, uid),
         "weight": weight(db, uid),
+        "phase": health.phase_status(db, uid),
     }
 
 

@@ -8,6 +8,7 @@ from app.core import clock
 from app.core.errors import DomainError, NotFound
 from app.modules.health.models import BodyWeight
 from app.modules.health.schemas import BodyWeightIn, Composition, WeightTrend
+from app.modules.health.services import phases
 
 # Smart scales report "muscle mass" without bone; bone is roughly 4.5% of fat-free mass.
 BONE_SHARE_OF_LEAN = 0.045
@@ -138,11 +139,23 @@ def composition(session: Session, user_id: int) -> Composition | None:
     lean = lean_mass(r.weight_kg, r.muscle_kg, r.fat_pct)
     assert lean is not None
     delta = None
+    reliable = True
     if r.muscle_kg is not None:
         cutoff = r.measured_at - timedelta(days=21)
         older = [o for o in rows if o.muscle_kg is not None and o.measured_at <= cutoff]
         if older:
             delta = round(r.muscle_kg - older[0].muscle_kg, 1)
+            # A PSMF start between the readings means the scale is comparing glycogen-full
+            # and glycogen-depleted states: that drop is water, not muscle.
+            reliable = (
+                phases.psmf_start_between(
+                    session,
+                    user_id,
+                    clock.to_local(older[0].measured_at).date(),
+                    clock.to_local(r.measured_at).date(),
+                )
+                is None
+            )
     return Composition(
         at=r.measured_at,
         weight_kg=r.weight_kg,
@@ -151,4 +164,5 @@ def composition(session: Session, user_id: int) -> Composition | None:
         lean_kg=round(lean, 1),
         fat_kg=round(r.weight_kg - lean, 1),
         muscle_delta_28d=delta,
+        muscle_delta_reliable=reliable,
     )

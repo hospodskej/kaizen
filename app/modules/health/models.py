@@ -254,6 +254,12 @@ class Aim(StrEnum):
     cut = "cut"
     maintain = "maintain"
     bulk = "bulk"
+    psmf = "psmf"  # protein-sparing modified fast: only inside a planned, time-boxed phase
+
+
+class PhaseKind(StrEnum):
+    psmf = "psmf"
+    diet_break = "diet_break"
 
 
 class BodyProfile(SQLModel, table=True):
@@ -270,3 +276,24 @@ class BodyProfile(SQLModel, table=True):
     aim: Aim = Field(default=Aim.maintain, max_length=16)
     created_at: datetime = created_at_field()
     updated_at: datetime = updated_at_field()
+
+
+class DietPhase(SQLModel, table=True):
+    """A time-boxed diet phase (dates inclusive) that overrides the profile's aim.
+
+    A PSMF block is followed by a diet break at maintenance (parent_id = the PSMF phase).
+    """
+
+    __tablename__ = "health_diet_phases"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    kind: PhaseKind = Field(max_length=16)
+    start_date: date = Field(index=True)
+    end_date: date
+    parent_id: int | None = Field(default=None, foreign_key="health_diet_phases.id")
+    created_at: datetime = created_at_field()
+
+    @property
+    def days(self) -> int:
+        return (self.end_date - self.start_date).days + 1
