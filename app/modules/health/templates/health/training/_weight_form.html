@@ -7,6 +7,13 @@
     <span class="portion__unit">kg</span>
   </div>
   <details class="portion__more">
+    <summary>Body composition (smart scale)</summary>
+    <div class="form-row">
+      <label class="field"><span class="field__label">Muscle kg</span><input class="input" type="number" name="muscle_kg" min="10" max="200" step="0.1" inputmode="decimal"></label>
+      <label class="field"><span class="field__label">Body fat %</span><input class="input" type="number" name="fat_pct" min="2" max="75" step="0.1" inputmode="decimal"></label>
+    </div>
+  </details>
+  <details class="portion__more">
     <summary>Time &amp; note</summary>
     <div class="form-row">
       <label class="field"><span class="field__label">When</span><input class="input" type="datetime-local" name="measured_at" value="{{ now_value or '' }}"></label>

@@ -17,6 +17,13 @@
         <span class="mass__deltas">{{ delta(m.delta_7d, " kg", 1, "down", "7d") }} {{ delta(m.delta_28d, " kg", 1, "down", "28d") }}</span>
         <span class="dim mono">7d avg {{ m.avg7|num(1) }}</span>
       </div>
+      {% if comp %}
+      <dl class="readouts readouts--macros">
+        <div><dt>Muscle</dt><dd>{{ comp.muscle_kg|num(1) }}<small>kg</small></dd></div>
+        <div><dt>Lean mass</dt><dd>{{ comp.lean_kg|num(1) }}<small>kg</small></dd></div>
+        <div><dt>Body fat</dt><dd>{{ comp.fat_pct|num(1) }}<small>%</small></dd></div>
+      </dl>
+      {% endif %}
       <div class="mass__chart"><canvas data-mass-chart aria-label="Body weight trend" role="img"></canvas></div>
     </div>
     <script type="application/json" data-mass-data>{{ {"labels": m.labels, "values": m.values, "avg": m.avg_series}|tojson }}</script>
@@ -30,7 +37,10 @@
     <li class="row">
       <span class="row__main">
         <span class="row__title mono">{{ w.measured_at|date("%a %d %b") }} · {{ w.measured_at|time }}</span>
-        {% if w.note %}<span class="row__sub dim">{{ w.note }}</span>{% endif %}
+        {% if w.muscle_kg or w.fat_pct or w.note %}<span class="row__sub dim">
+          {%- if w.muscle_kg %}<span class="mono">muscle {{ w.muscle_kg|num(1) }} kg</span>{% endif %}
+          {%- if w.fat_pct %}<span class="mono"> · fat {{ w.fat_pct|num(1) }}%</span>{% endif %}
+          {%- if w.note %} · {{ w.note }}{% endif %}</span>{% endif %}
       </span>
       <span class="row__num">{{ w.weight_kg|num(1) }}<small>kg</small></span>
       <form method="post" action="/training/weight/{{ w.id }}/delete" data-confirm="Delete this weigh-in?">{{ csrf() }}<button class="icon-btn icon-btn--sm" type="submit" aria-label="Delete">×</button></form>

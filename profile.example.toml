@@ -11,6 +11,7 @@ sex = "male"                      # male | female
 birth_year = 1998
 height_cm = 180
 weight_kg = 85.0                  # logged as today's weigh-in
+# muscle_kg = 62.0                # optional smart-scale muscle mass (or fat_pct = 22.5)
 activity = "desk_training"        # sedentary | desk_training | active | very_active
 aim = "cut"                       # cut_aggressive | cut | maintain | bulk
 

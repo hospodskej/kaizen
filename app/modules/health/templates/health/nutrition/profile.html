@@ -34,6 +34,7 @@
       <div><dt>Carbs</dt><dd>{{ est.carbs_g|num }}<small>g</small></dd></div>
       <div><dt>Fat</dt><dd>{{ est.fat_g|num }}<small>g</small></dd></div>
     </dl>
+    <p class="small-print dim">BMR via <b>{{ est.formula }}</b>{% if est.lean_kg %} from {{ est.lean_kg|num(1) }} kg lean mass (your latest scale reading){% if est.bmr_mifflin %}. Weight-only Mifflin–St Jeor would give {{ est.bmr_mifflin|num }} kcal{% endif %}{% else %}. Log muscle mass or body fat on a weigh-in for a lean-mass based estimate{% endif %}.</p>
     {% if current %}
     <p class="small-print dim mono">Current targets: {{ current.kcal|num }} kcal · P {{ current.protein_g|num }} · C {{ current.carbs_g|num }} · F {{ current.fat_g|num }}</p>
     {% endif %}
@@ -43,7 +44,7 @@
     </form>
     <details class="portion__more">
       <summary>How it's calculated</summary>
-      <p class="small-print">Resting energy uses the Mifflin–St Jeor formula, multiplied by your activity level for maintenance. Aggressive cut: −1,000 kcal/day, but never more than 30% below maintenance. Protein and fat scale with a reference weight of {{ est.reference_weight_kg|num(1) }} kg (your weight capped at a BMI of 25 for your height), so they stay realistic at any size. Carbs fill the rest. As your weight changes, the estimate follows your 7-day average and the briefing tells you when to refresh your targets. These are estimates: adjust them if your weekly trend says otherwise.</p>
+      <p class="small-print">Resting energy uses Katch–McArdle (370 + 21.6 × lean mass) when a smart-scale reading is available, otherwise Mifflin–St Jeor. It's multiplied by your activity level for maintenance. Aggressive cut: −1,000 kcal/day, but never more than 30% below maintenance. Protein scales with {% if est.lean_kg %}your lean mass{% else %}a reference weight of {{ est.reference_weight_kg|num(1) }} kg (your weight capped at a BMI of 25 for your height){% endif %}, fat with the reference weight, so both stay realistic at any size. Carbs fill the rest. As your weight changes, the estimate follows your 7-day average and the briefing tells you when to refresh your targets. These are estimates: adjust them if your weekly trend says otherwise.</p>
     </details>
     {% else %}
     <p class="empty">Save your profile and log a weigh-in to get suggested targets.</p>

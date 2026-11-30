@@ -8,7 +8,7 @@ from app.modules.health.schemas import (
     WeightTrend,
     WorkoutSummary,
 )
-from app.modules.health.services.body import log_weight
+from app.modules.health.services.body import composition, log_weight
 from app.modules.health.services.body import trend as weight_trend
 from app.modules.health.services.nutrition import (
     average_daily,
@@ -37,6 +37,7 @@ __all__ = [
     "WeightTrend",
     "WorkoutSummary",
     "average_daily",
+    "composition",
     "day_summary",
     "energy_estimate",
     "get_active_session",

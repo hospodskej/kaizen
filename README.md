@@ -25,12 +25,15 @@ assistant and voice/kiosk mode come next. See [PLAN.md](PLAN.md).
   targets, the last workout and key-lift e1RM trends, deadlines for the next 7 days (overdue
   in red), goal progress with pace, and an 8-week body-weight trend. Panels refresh in place
   after every change and every 5 minutes.
-- **Command bar**: `200g chicken breast`, `oats 80`, `weight 82.4`,
+- **Command bar**: `200g chicken breast`, `oats 80`, `weight 82.4`, `weight 130 muscle 80`,
   `task essay draft fri #uni`, `today`, `help`. Press `/` to focus it.
 - **Fuel**: 157-food library (macros per 100 g), search ranked by what you eat most,
   search → tap → grams → log in a few seconds. Day view, editable entries, your own foods.
   Daily targets with history (past days are judged against the targets of that day).
-  A body profile suggests targets: Mifflin–St Jeor BMR × activity, adjusted for your aim
+  Weigh-ins can carry smart-scale muscle mass or body fat %. The HUD tracks muscle
+  over 4 weeks, and the briefing warns if it drops on a cut. A body profile suggests
+  targets: BMR from Katch–McArdle (lean mass) when composition is known, else
+  Mifflin–St Jeor, × activity, adjusted for your aim
   (aggressive cut, cut, maintain or bulk), with protein and fat scaled to a healthy
   reference weight. It follows your 7-day average weight, and the briefing tells you when
   your targets have drifted.
