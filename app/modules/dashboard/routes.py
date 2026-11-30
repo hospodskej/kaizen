@@ -21,16 +21,24 @@ router = APIRouter()
 DB = Annotated[Session, Depends(get_session)]
 UID = Annotated[int, Depends(current_user_id)]
 
-DB = Annotated[Session, Depends(get_session)]
-UID = Annotated[int, Depends(current_user_id)]
-
 
 @router.get("/")
-def hud(request: Request, db: DB, uid: UID) -> Response:
+def home(request: Request, db: DB, uid: UID) -> Response:
+    """Minimal home: the neural core, four readouts, briefing and the command bar."""
+    return render(
+        request,
+        "dashboard/home.html",
+        {"vm": read.home(db, uid), "active_nav": "hud", "page_title": "", "live": True},
+    )
+
+
+@router.get("/overview")
+def overview(request: Request, db: DB, uid: UID) -> Response:
+    """Every panel at once (the detailed HUD)."""
     return render(
         request,
         "dashboard/hud.html",
-        {"vm": read.hud(db, uid), "active_nav": "hud", "page_title": "", "live": True},
+        {"vm": read.hud(db, uid), "active_nav": "hud", "page_title": "Overview", "live": True},
     )
 
 

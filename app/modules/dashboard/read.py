@@ -1,6 +1,7 @@
 """Compose the HUD view model from the public facades of other modules (read-only)."""
 
 from datetime import timedelta
+from types import SimpleNamespace
 
 from sqlmodel import Session
 
@@ -143,7 +144,23 @@ PANELS = {
     "goals": ("dashboard/panels/goals.html", lambda db, uid: {"goals": goals(db, uid)}),
     "mass": ("dashboard/panels/mass.html", lambda db, uid: {"weight": weight(db, uid)}),
     "briefing": ("dashboard/_brief.html", lambda db, uid: {"briefing": briefing(db, uid)}),
+    "readouts": ("dashboard/_readouts.html", lambda db, uid: _readouts(db, uid)),
 }
+
+
+def _readouts(db: Session, uid: int) -> dict[str, object]:
+    return {
+        "fuel": fuel(db, uid),
+        "deadlines": deadlines(db, uid),
+        "workout": workout(db, uid),
+        "lifts": lifts(db, uid),
+        "weight": weight(db, uid),
+    }
+
+
+def home(db: Session, uid: int) -> SimpleNamespace:
+    """What the minimal home page needs: briefing plus four compact readouts."""
+    return SimpleNamespace(briefing=briefing(db, uid), **_readouts(db, uid))
 
 
 def hud(db: Session, uid: int) -> HudVM:

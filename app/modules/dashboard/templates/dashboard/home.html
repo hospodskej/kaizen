@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block body_class %}page-home{% endblock %}
+{% block content %}
+{% set b = vm.briefing %}
+{% set n = now_local() %}
+<section class="home{% if b.alert %} is-alert{% endif %}" aria-label="Assistant">
+  <div class="home__field">
+    <div class="home__core" aria-hidden="true">
+      <canvas class="core__canvas" data-core data-mode="hero" data-alert="{{ 1 if b.alert else 0 }}"></canvas>
+    </div>
+    <div class="home__readouts" id="slot-readouts"
+      {%- if live %} hx-get="/hud/panel/readouts" hx-trigger="kaizen:data-changed from:body, every 300s" hx-swap="innerHTML"{% endif %}>
+      {% include "dashboard/_readouts.html" %}
+    </div>
+  </div>
+
+  <div class="home__voice">
+    <div class="home__time"><span class="mono" data-clock>{{ n.strftime("%H:%M") }}</span> <span>{{ n.strftime("%A %d %B") }}</span></div>
+    <div id="slot-briefing" class="home__brief"
+      {%- if live %} hx-get="/hud/panel/briefing" hx-trigger="kaizen:data-changed from:body, every 300s" hx-swap="innerHTML"{% endif %}>
+      {% include "dashboard/_brief.html" %}
+    </div>
+    <form class="cmd" method="post" action="/assistant" autocomplete="off" role="search"
+      hx-post="/assistant" hx-target="#cmd-reply" hx-swap="innerHTML" data-cmd-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <span class="cmd__prompt" aria-hidden="true">›</span>
+      <input class="cmd__input" name="q" maxlength="200" aria-label="Command" enterkeyhint="send"
+             placeholder="Ask or log · 200g chicken · weight 130 muscle 80">
+      <button class="cmd__go" type="submit" aria-label="Run">↵</button>
+    </form>
+    <div id="cmd-reply" class="cmd__reply" aria-live="polite"></div>
+    <a class="home__more" href="/overview">All panels →</a>
+  </div>
+</section>
+{% endblock %}

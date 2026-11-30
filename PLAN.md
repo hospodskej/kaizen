@@ -3,7 +3,9 @@
 > **Status:** Phase 1 is complete (milestones 1–7). Changes made during the build: an
 > assistant-centric HUD with a command bar (deterministic grammar now, AI in Phase 3), an
 > electric-azure palette, independently refreshable HUD panels (a head start on Phase 4),
-> and a `kaizen backup` command.
+> and a `kaizen backup` command. Later: a body profile with suggested targets and body
+> composition, and a minimal home page where the neural core is the page (all panels at
+> `/overview`).
 
 A self-hosted personal HUD: nutrition, training, goals and deadlines in one place.
 Phase 1 = core + dashboard with manual entry. Phases 2–4 (calendar sync, AI assistant,

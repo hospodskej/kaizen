@@ -59,6 +59,8 @@ Always run `make check` before committing. Tests and ruff must be green.
   Mobile-first; touch targets ≥ 48px; numbers in the mono font.
 - Templates live in `app/modules/<mod>/templates/<mod>/`, shared ones in `app/web/templates/`.
 - Import form macros **with context**: `{% from "_forms.html" import csrf, field with context %}`.
+- `/` is the minimal home (neural core in `data-mode="hero"`, readouts, briefing, command bar);
+  keep it minimal. Detailed panels live on `/overview`. Home must fit one screen at 1366×768+.
 - HUD panels are independently refreshable: `dashboard/read.py:PANELS` + `/hud/panel/<name>`.
   A write that should refresh the HUD sends `HX-Trigger: kaizen:data-changed`.
 - Don't put `id=` on elements whose attributes JS changes at runtime (e.g. Chart.js canvases):

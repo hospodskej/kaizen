@@ -115,10 +115,20 @@ def test_briefing_flags_overdue_first(session, user):
     assert b.alert and b.lines[0].tone == "alert" and b.lines[0].strong == "Late thing"
 
 
-def test_hud_renders_for_new_user(auth_client):
+def test_home_is_minimal_for_new_user(auth_client):
     r = auth_client.get("/")
     assert r.status_code == 200
-    assert "No workouts yet" in r.text and "All quiet" in r.text
+    assert 'data-mode="hero"' in r.text  # the neural core is the page
+    assert "All quiet" in r.text and "No workouts yet" in r.text and "Clear horizon" in r.text
+    assert "panel__head" not in r.text  # no panels on the home page
+    assert 'href="/overview"' in r.text
+
+
+def test_overview_has_every_panel(auth_client):
+    r = auth_client.get("/overview")
+    assert r.status_code == 200
+    for title in ("Fuel", "Training", "Deadlines", "Goals", "Mass"):
+        assert title in r.text
 
 
 @pytest.mark.parametrize("name", list(read.PANELS))
@@ -150,5 +160,7 @@ def test_demo_dataset(session, user):
 def test_demo_hud_page(auth_client, session, user):
     load_demo(session, user)
     clock.freeze(None)
-    r = auth_client.get("/")
+    r = auth_client.get("/overview")
     assert r.status_code == 200 and "Bench press" in r.text and "data-mass-chart" in r.text
+    home = auth_client.get("/")
+    assert "overdue" in home.text and "kcal" in home.text and "yesterday" in home.text

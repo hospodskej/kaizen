@@ -19,7 +19,11 @@ assistant and voice/kiosk mode come next. See [PLAN.md](PLAN.md).
 
 ## What it does
 
-- **HUD**: an animated assistant core (a rotating neural mesh with lightning discharges)
+- **Home**: deliberately minimal. The neural core fills the page, with four live readouts
+  around it (fuel left, next deadline, last workout, weight), a short briefing and the
+  command bar. The network tilts toward your cursor and visibly "thinks" while a command
+  runs. **All panels** (`/overview`) shows everything at once.
+- **Overview HUD**: an animated assistant core (a rotating neural mesh with lightning discharges)
   with a plain-language briefing: overdue and today's deadlines, fuel left, new personal
   bests, weight trend, goals falling behind. The panels around it cover today's macros vs
   targets, the last workout and key-lift e1RM trends, deadlines for the next 7 days (overdue

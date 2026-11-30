@@ -58,13 +58,14 @@
     const ctx = canvas.getContext("2d");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const alert = canvas.dataset.alert === "1";
+    const hero = canvas.dataset.mode === "hero"; // home page: the network is the page
     const TAU = Math.PI * 2;
     let seed = 20240917;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
     // Neural mesh: nodes inside a sphere, linked to nearest neighbours.
     const nodes = [];
-    for (let i = 0; i < 96; i++) {
+    for (let i = 0; i < (hero ? 150 : 96); i++) {
       const u = rnd() * 2 - 1;
       const th = rnd() * TAU;
       const rr = 0.35 + 0.65 * Math.sqrt(rnd());
@@ -84,12 +85,12 @@
           if (!seen.has(key)) { seen.add(key); edges.push([i, j]); }
         });
     });
-    const parts = Array.from({ length: 170 }, () => ({
+    const parts = Array.from({ length: hero ? 110 : 170 }, () => ({
       r: 0.64 + rnd() * 0.32, a: rnd() * TAU, s: (rnd() - 0.5) * 0.35, size: 0.4 + rnd() * 1.5, tw: rnd() * TAU,
     }));
     const arcs = [[0, 0.8], [1.1, 2.5], [3.0, 3.25], [3.6, 5.2], [5.5, 5.9]];
     // Fragmented light: short arc streaks drifting at different radii and speeds.
-    const streaks = Array.from({ length: 70 }, () => ({
+    const streaks = Array.from({ length: hero ? 34 : 70 }, () => ({
       r: 0.5 + rnd() * 0.42, a: rnd() * TAU, len: 0.03 + rnd() * 0.22, s: (rnd() - 0.5) * 0.3,
       w: 0.6 + rnd() * 2.2, al: 0.12 + rnd() * 0.45, tw: rnd() * TAU, ion: rnd() < 0.25,
     }));
@@ -128,10 +129,21 @@
     const ION = "143,123,255";
     const RED = "255,90,95";
     let W = 0, H = 0, R = 0, cx = 0, cy = 0;
+    // "Thinking" energy (0..1) rises while the assistant works; tilt follows the pointer.
+    let energy = 0, energyTarget = 0, lastT = 0, phase = 0;
+    let tiltX = 0, tiltY = 0, tiltTX = 0, tiltTY = 0;
+    document.addEventListener("kaizen:thinking", (e) => { energyTarget = e.detail ? 1 : 0; });
+    if (hero && window.matchMedia("(pointer: fine)").matches) {
+      window.addEventListener("pointermove", (e) => {
+        const b = canvas.getBoundingClientRect();
+        tiltTY = Math.max(-1, Math.min(1, (e.clientX - (b.left + b.width / 2)) / b.width)) * 0.5;
+        tiltTX = Math.max(-1, Math.min(1, (e.clientY - (b.top + b.height / 2)) / b.height)) * 0.35;
+      }, { passive: true });
+    }
 
     function resize() {
       const b = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, hero ? 1.5 : 2);
       W = b.width; H = b.height;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -139,13 +151,20 @@
       if (reduce) frame(4000);
     }
 
+    const RING = hero ? 0.45 : 1; // quieter instrument rings when the network is the star
     function ring(r, alpha, width) {
-      ctx.strokeStyle = `rgba(${AMB},${alpha})`; ctx.lineWidth = width;
+      ctx.strokeStyle = `rgba(${AMB},${alpha * RING})`; ctx.lineWidth = width;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
     }
 
     function frame(t) {
       const s = t / 1000;
+      const dt = Math.min(0.05, Math.max(0, s - lastT));
+      lastT = s;
+      energy += (energyTarget - energy) * Math.min(1, dt * (energyTarget > energy ? 6 : 1.5));
+      phase += dt * (1 + 2.5 * energy); // the mesh spins up while thinking
+      tiltX += (tiltTX - tiltX) * Math.min(1, dt * 3);
+      tiltY += (tiltTY - tiltY) * Math.min(1, dt * 3);
       ctx.clearRect(0, 0, W, H);
       if (!R) return;
 
@@ -163,7 +182,7 @@
         const a = rot + (i / 144) * TAU;
         const major = i % 12 === 0;
         const r1 = R * 0.93, r2 = r1 - R * (major ? 0.055 : 0.022);
-        ctx.strokeStyle = `rgba(${AMB},${major ? 0.55 : 0.22})`; ctx.lineWidth = major ? 1.5 : 1;
+        ctx.strokeStyle = `rgba(${AMB},${(major ? 0.55 : 0.22) * RING})`; ctx.lineWidth = major ? 1.5 : 1;
         ctx.beginPath(); ctx.moveTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a));
         ctx.lineTo(cx + r2 * Math.cos(a), cy + r2 * Math.sin(a)); ctx.stroke();
       }
@@ -172,9 +191,9 @@
       const rot2 = -s * 0.11;
       arcs.forEach(([a0, a1], i) => {
         const col = i === 3 && alert ? RED : AMB;
-        ctx.strokeStyle = `rgba(${col},0.10)`; ctx.lineWidth = R * 0.06;
+        ctx.strokeStyle = `rgba(${col},${0.10 * RING})`; ctx.lineWidth = R * 0.06;
         ctx.beginPath(); ctx.arc(cx, cy, R * 0.83, rot2 + a0, rot2 + a1); ctx.stroke();
-        ctx.strokeStyle = `rgba(${col},0.55)`; ctx.lineWidth = R * 0.018;
+        ctx.strokeStyle = `rgba(${col},${0.55 * RING})`; ctx.lineWidth = R * 0.018;
         ctx.beginPath(); ctx.arc(cx, cy, R * 0.83, rot2 + a0, rot2 + a1); ctx.stroke();
       });
       // Light streaks
@@ -187,9 +206,9 @@
         ctx.beginPath(); ctx.arc(cx, cy, R * k.r, a, a + k.len); ctx.stroke();
       });
       // Dotted ring
-      for (let i = 0; i < 96; i++) {
+      for (let i = 0; i < (hero ? 150 : 96); i++) {
         const a = (i / 96) * TAU + s * 0.02;
-        ctx.fillStyle = `rgba(${AMB},${i % 8 === 0 ? 0.6 : 0.2})`;
+        ctx.fillStyle = `rgba(${AMB},${(i % 8 === 0 ? 0.6 : 0.2) * RING})`;
         ctx.fillRect(cx + R * 0.76 * Math.cos(a) - 0.75, cy + R * 0.76 * Math.sin(a) - 0.75, 1.5, 1.5);
       }
       // Scanning arc with bright head
@@ -212,9 +231,9 @@
       });
 
       // Neural mesh (3D rotation + perspective)
-      const ry = s * 0.16, tilt = 0.38 + Math.sin(s * 0.13) * 0.08;
+      const ry = phase * 0.16 + tiltY, tilt = 0.38 + Math.sin(s * 0.13) * 0.08 + tiltX;
       const cy1 = Math.cos(ry), sy1 = Math.sin(ry), ct = Math.cos(tilt), st = Math.sin(tilt);
-      const Rm = R * 0.6;
+      const Rm = R * (hero ? 0.74 : 0.6);
       nodes.forEach((n) => {
         const x2 = n.x * cy1 - n.z * sy1;
         const z2 = n.x * sy1 + n.z * cy1;
@@ -226,17 +245,17 @@
       ctx.lineWidth = 0.8;
       edges.forEach(([i, j]) => {
         const a = nodes[i].p, b = nodes[j].p;
-        ctx.strokeStyle = `rgba(${CYAN},${0.06 + 0.3 * ((a.d + b.d) / 2) ** 2})`;
+        ctx.strokeStyle = `rgba(${CYAN},${0.06 + (0.3 + 0.25 * energy) * ((a.d + b.d) / 2) ** 2})`;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       });
       nodes.forEach((n) => {
         const fl = 0.55 + 0.45 * Math.sin(s * 2.1 + n.ph);
         ctx.fillStyle = `rgba(${GOLD},${(0.25 + 0.75 * n.p.d) * fl})`;
-        ctx.beginPath(); ctx.arc(n.p.x, n.p.y, 0.6 + 1.8 * n.p.d, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(n.p.x, n.p.y, (0.6 + 1.8 * n.p.d) * (hero ? 1.25 : 1), 0, TAU); ctx.fill();
       });
 
       // Signals travelling along synapses
-      if (!reduce && t - lastPulse > 110) {
+      if (!reduce && t - lastPulse > 110 * (1 - 0.8 * energy)) {
         lastPulse = t;
         pulses.push({ e: edges[Math.floor(Math.random() * edges.length)], t0: s, red: alert && Math.random() < 0.15 });
       }
@@ -252,7 +271,11 @@
       }
 
       // Lightning discharges
-      if (!reduce && s > nextBolt) { makeBolt(s); if (Math.random() < 0.35) makeBolt(s); nextBolt = s + 1.2 + Math.random() * 3.2; }
+      if (!reduce && s > nextBolt) {
+        makeBolt(s);
+        if (Math.random() < 0.35 + 0.5 * energy) makeBolt(s);
+        nextBolt = s + (1.2 + Math.random() * 3.2) * (1 - 0.75 * energy);
+      }
       for (let k = bolts.length - 1; k >= 0; k--) {
         const b = bolts[k];
         const q = (s - b.t0) / b.life;
@@ -270,7 +293,7 @@
       }
 
       // Hub
-      const beat = 1 + 0.08 * Math.sin(s * 2.4);
+      const beat = 1 + (0.08 + 0.12 * energy) * Math.sin(s * (2.4 + 6 * energy));
       const hub = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.16 * beat);
       hub.addColorStop(0, "rgba(240,250,255,0.95)");
       hub.addColorStop(0.25, `rgba(${GOLD},0.55)`);
@@ -429,6 +452,22 @@
     src.addEventListener("change", update);
     update();
   }
+
+  // The core "thinks" while a command runs.
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    if (e.detail.elt.matches && e.detail.elt.matches("[data-cmd-form]")) {
+      document.dispatchEvent(new CustomEvent("kaizen:thinking", { detail: true }));
+    }
+  });
+  document.addEventListener("htmx:afterRequest", (e) => {
+    if (e.detail.elt.matches && e.detail.elt.matches("[data-cmd-form]")) {
+      // keep the surge visible for a beat, then settle
+      window.setTimeout(() => document.dispatchEvent(new CustomEvent("kaizen:thinking", { detail: false })), 900);
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".home__core")) document.querySelector("[data-cmd-form] [name=q]")?.focus();
+  });
 
   // Command bar: clear on success, example chips fill + run, "/" focuses the bar.
   document.addEventListener("htmx:afterRequest", (e) => {
