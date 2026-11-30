@@ -6,13 +6,21 @@ adjusted for the aim. Protein scales with lean mass when known (else with a refe
 current weight capped at BMI 25), so it stays sensible at any body size.
 """
 
+from datetime import date, timedelta
+
 from sqlmodel import Session, select
 
 from app.core import clock
 from app.core.errors import DomainError
-from app.modules.health.models import Activity, Aim, BodyProfile, Sex
-from app.modules.health.schemas import EnergyEstimate, ProfileIn, TargetsIn
-from app.modules.health.services import body, nutrition
+from app.modules.health.models import Activity, Aim, BodyProfile, PhaseKind, Sex
+from app.modules.health.schemas import (
+    EnergyEstimate,
+    PhaseStatus,
+    ProfileIn,
+    PsmfPlanIn,
+    TargetsIn,
+)
+from app.modules.health.services import body, nutrition, phases
 
 ACTIVITY_FACTOR = {
     Activity.sedentary: 1.2,
@@ -31,7 +39,14 @@ AIM_LABEL = {
     Aim.cut: "Cut (≈ −500 kcal/day)",
     Aim.maintain: "Maintain",
     Aim.bulk: "Lean bulk (≈ +250 kcal/day)",
+    Aim.psmf: "PSMF (protein-sparing modified fast)",
 }
+PHASE_LABEL = {PhaseKind.psmf: "PSMF", PhaseKind.diet_break: "Diet break"}
+# PSMF: protein for lean mass, fat and carbs at minimal, fixed amounts (vegetables, fish oil).
+PSMF_PROTEIN_PER_KG_LEAN = 2.3
+PSMF_PROTEIN_PER_KG_REF = 2.2
+PSMF_FAT_G = 25
+PSMF_CARBS_G = 40
 # Protein per kg of reference weight: higher in a deficit to keep muscle.
 PROTEIN_PER_KG = {Aim.cut_aggressive: 2.2, Aim.cut: 2.0, Aim.maintain: 1.8, Aim.bulk: 1.8}
 # ...or per kg of lean (fat-free) mass when body composition is known.
@@ -85,6 +100,33 @@ def compute(
     mifflin = bmr(sex, weight_kg, height_cm, age)
     base = bmr_katch(lean_kg) if lean_kg else mifflin
     tdee = base * ACTIVITY_FACTOR[activity]
+    ref = reference_weight(weight_kg, height_cm)
+    if aim == Aim.psmf:
+        protein = (
+            round(
+                (PSMF_PROTEIN_PER_KG_LEAN * lean_kg if lean_kg else PSMF_PROTEIN_PER_KG_REF * ref)
+                / 5
+            )
+            * 5
+        )
+        target = round((protein * 4 + PSMF_CARBS_G * 4 + PSMF_FAT_G * 9) / 10) * 10
+        return EnergyEstimate(
+            weight_kg=round(weight_kg, 1),
+            weight_source=weight_source,
+            age=age,
+            bmr=round(base),
+            tdee=round(tdee),
+            target_kcal=target,
+            protein_g=protein,
+            carbs_g=PSMF_CARBS_G,
+            fat_g=PSMF_FAT_G,
+            reference_weight_kg=round(ref, 1),
+            weekly_change_kg=round((target - tdee) * 7 / KCAL_PER_KG_FAT, 2),
+            formula="Katch-McArdle" if lean_kg else "Mifflin-St Jeor",
+            aim=aim,
+            lean_kg=round(lean_kg, 1) if lean_kg else None,
+            bmr_mifflin=round(mifflin),
+        )
     if aim == Aim.cut_aggressive:
         target = max(tdee - 1000, tdee * 0.70)
     elif aim == Aim.cut:
@@ -96,7 +138,6 @@ def compute(
     target = max(target, KCAL_FLOOR[sex])
     target = round(target / 10) * 10
 
-    ref = reference_weight(weight_kg, height_cm)
     if lean_kg:
         protein = round(PROTEIN_PER_KG_LEAN[aim] * lean_kg / 5) * 5
     else:
@@ -117,6 +158,7 @@ def compute(
         reference_weight_kg=round(ref, 1),
         weekly_change_kg=round(weekly, 2),
         formula="Katch-McArdle" if lean_kg else "Mifflin-St Jeor",
+        aim=aim,
         lean_kg=round(lean_kg, 1) if lean_kg else None,
         bmr_mifflin=round(mifflin),
     )
@@ -131,8 +173,22 @@ def current_weight(session: Session, user_id: int) -> tuple[float, str] | None:
     return None
 
 
-def estimate(session: Session, user_id: int) -> EnergyEstimate | None:
-    """Suggested targets from the profile and current weight (None if either is missing)."""
+def effective_aim(session: Session, user_id: int, day: date | None = None) -> Aim | None:
+    """The aim that applies on `day`: a running diet phase wins over the profile's aim."""
+    phase = phases.current_phase(session, user_id, day)
+    if phase is not None:
+        return Aim.psmf if phase.kind == PhaseKind.psmf else Aim.maintain
+    profile = get_profile(session, user_id)
+    return profile.aim if profile else None
+
+
+def estimate(
+    session: Session, user_id: int, aim: Aim | None = None, day: date | None = None
+) -> EnergyEstimate | None:
+    """Suggested targets from the profile and current weight (None if either is missing).
+
+    Uses the aim that applies on `day` (default today) unless `aim` is given.
+    """
     profile = get_profile(session, user_id)
     weight = current_weight(session, user_id)
     if profile is None or weight is None:
@@ -145,7 +201,7 @@ def estimate(session: Session, user_id: int) -> EnergyEstimate | None:
         profile.height_cm,
         weight[0],
         profile.activity,
-        profile.aim,
+        aim or effective_aim(session, user_id, day) or profile.aim,
         weight[1],
         lean_kg=comp.lean_kg if comp else None,
     )
@@ -174,3 +230,82 @@ def target_drift(session: Session, user_id: int) -> float | None:
         return None
     diff = est.target_kcal - current.kcal
     return diff if abs(diff) >= DRIFT_KCAL else None
+
+
+# --------------------------------------------------------------------------- PSMF phases
+
+
+def _write_targets(session: Session, user_id: int, est: EnergyEstimate, day: date) -> None:
+    nutrition.set_targets(
+        session,
+        user_id,
+        TargetsIn(
+            kcal=est.target_kcal,
+            protein_g=est.protein_g,
+            carbs_g=est.carbs_g,
+            fat_g=est.fat_g,
+            effective_from=day,
+        ),
+    )
+
+
+def _require(session: Session, user_id: int) -> BodyProfile:
+    profile = get_profile(session, user_id)
+    if profile is None or current_weight(session, user_id) is None:
+        raise DomainError("Fill in your profile and log your weight first.")
+    return profile
+
+
+def plan_psmf(session: Session, user_id: int, data: PsmfPlanIn) -> PhaseStatus:
+    """Plan a PSMF block + diet break and write the dated targets for every phase change."""
+    profile = _require(session, user_id)
+    psmf, brk = phases.plan_psmf(session, user_id, data)
+    nutrition.delete_targets_from(session, user_id, psmf.start_date)
+    _write_targets(session, user_id, estimate(session, user_id, Aim.psmf), psmf.start_date)
+    _write_targets(session, user_id, estimate(session, user_id, Aim.maintain), brk.start_date)
+    _write_targets(
+        session, user_id, estimate(session, user_id, profile.aim), brk.end_date + timedelta(days=1)
+    )
+    status = phase_status(session, user_id)
+    assert status is not None
+    return status
+
+
+def stop_psmf(session: Session, user_id: int) -> str:
+    """Stop a running PSMF (diet break starts today) or cancel a planned one."""
+    profile = _require(session, user_id)
+    today = clock.today()
+    brk = phases.stop_psmf(session, user_id)
+    nutrition.delete_targets_from(session, user_id, today)
+    if brk is None:
+        _write_targets(session, user_id, estimate(session, user_id, profile.aim), today)
+        return "PSMF cancelled. Back to your regular targets."
+    _write_targets(session, user_id, estimate(session, user_id, Aim.maintain), today)
+    _write_targets(
+        session, user_id, estimate(session, user_id, profile.aim), brk.end_date + timedelta(days=1)
+    )
+    return f"PSMF ended. Diet break at maintenance until {brk.end_date.strftime('%a %d %b')}."
+
+
+def phase_status(session: Session, user_id: int) -> PhaseStatus | None:
+    """The running or next planned phase, with what follows it."""
+    today = clock.today()
+    upcoming = phases.upcoming_or_active(session, user_id)
+    if not upcoming:
+        return None
+    p = upcoming[0]
+    after = upcoming[1] if len(upcoming) > 1 else None
+    profile = get_profile(session, user_id)
+    if after is not None:
+        next_label = PHASE_LABEL[after.kind]
+    else:
+        next_label = AIM_LABEL[profile.aim].split(" (")[0] if profile else "Regular targets"
+    return PhaseStatus(
+        kind=p.kind,
+        start_date=p.start_date,
+        end_date=p.end_date,
+        day=(today - p.start_date).days + 1 if p.start_date <= today else None,
+        total_days=p.days,
+        next_label=next_label,
+        next_date=p.end_date + timedelta(days=1),
+    )

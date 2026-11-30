@@ -30,6 +30,7 @@ from app.modules.health.schemas import (
     BodyWeightIn,
     ExerciseIn,
     ProfileIn,
+    PsmfPlanIn,
     RoutineIn,
     RoutineItemIn,
     SetIn,
@@ -126,8 +127,15 @@ class TaskSpec(_M):
     category: Category = Category.personal
 
 
+class PsmfSpec(_M):
+    start: date
+    weeks: int = Field(default=8, ge=2, le=12)
+    break_weeks: int = Field(default=2, ge=1, le=4)
+
+
 class ProfileFile(_M):
     account: AccountSpec
+    psmf: PsmfSpec | None = None
     body: BodySpec | None = None
     targets: TargetsSpec | None = None
     training: TrainingSpec = Field(default_factory=TrainingSpec)
@@ -228,6 +236,29 @@ def apply(session: Session, user: User, spec: ProfileFile) -> list[str]:
             )
         except DomainError as exc:
             out.append(f"Targets: skipped ({exc.message})")
+
+    if spec.psmf:
+        from app.modules.health.services import phases
+
+        if phases.upcoming_or_active(session, uid):
+            out.append("PSMF: a block is already planned or running, left as is.")
+        else:
+            try:
+                st = profile_svc.plan_psmf(
+                    session,
+                    uid,
+                    PsmfPlanIn(
+                        start_date=spec.psmf.start,
+                        weeks=spec.psmf.weeks,
+                        break_weeks=spec.psmf.break_weeks,
+                    ),
+                )
+                out.append(
+                    f"PSMF: {st.start_date.isoformat()} → {st.end_date.isoformat()}, "
+                    f"diet break until {(st.next_date).isoformat()}+."
+                )
+            except DomainError as exc:
+                out.append(f"PSMF: skipped ({exc.message})")
 
     # Training
     tr = spec.training

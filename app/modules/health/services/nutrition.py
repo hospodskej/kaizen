@@ -289,6 +289,19 @@ def set_targets(session: Session, user_id: int, data: TargetsIn) -> NutritionTar
     return row
 
 
+def delete_targets_from(session: Session, user_id: int, day: date) -> int:
+    """Remove target rows effective on or after `day` (used when re-planning phases)."""
+    rows = session.exec(
+        select(NutritionTarget).where(
+            NutritionTarget.user_id == user_id, NutritionTarget.effective_from >= day
+        )
+    ).all()
+    for row in rows:
+        session.delete(row)
+    session.commit()
+    return len(rows)
+
+
 def target_history(session: Session, user_id: int) -> list[NutritionTarget]:
     return list(
         session.exec(

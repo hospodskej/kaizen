@@ -7,7 +7,7 @@
 {% set kcal_left = (f.target.kcal or 0) - (f.kcal or 0) %}
 {% set p_left = (f.target.protein or 0) - (f.protein or 0) %}
 <a class="ro ro--fuel{% if kcal_left < -100 %} is-warn{% endif %}" href="/nutrition">
-  <span class="ro__label">Fuel</span>
+  <span class="ro__label">Fuel{% if vm.phase and vm.phase.day %} · {{ "PSMF" if vm.phase.kind.value == "psmf" else "Break" }} d{{ vm.phase.day }}/{{ vm.phase.total_days }}{% endif %}</span>
   {% if kcal_left >= 0 %}
   <span class="ro__value">{{ kcal_left|num }}<small>kcal left</small></span>
   {% else %}

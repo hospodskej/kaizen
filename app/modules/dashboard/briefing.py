@@ -57,6 +57,36 @@ def build_briefing(db: Session, uid: int, name: str) -> BriefingVM:
     if tomorrow and len(lines) < 2:
         lines.append(BriefLine("Tomorrow: ", "info", tomorrow[0].title))
 
+    # Diet phase (PSMF / diet break)
+    ph = health.phase_status(db, uid)
+    if ph is not None:
+        days_left = (ph.end_date - today).days
+        nxt = ph.next_date.strftime("%a %d %b")
+        if ph.day is None:
+            if (ph.start_date - today).days <= 3:
+                lines.append(
+                    BriefLine(
+                        f"PSMF starts {ph.start_date.strftime('%a %d %b')}: stock lean protein, "
+                        "vegetables and electrolytes.",
+                        "info",
+                    )
+                )
+        elif ph.kind.value == "psmf":
+            tail = (
+                f" Diet break from {nxt}."
+                if days_left <= 3
+                else " Electrolytes: sodium, potassium, magnesium."
+            )
+            lines.append(BriefLine(f"PSMF day {ph.day} of {ph.total_days}.{tail}", "info"))
+        else:
+            lines.append(
+                BriefLine(
+                    f"Diet break day {ph.day} of {ph.total_days}: eat at maintenance. "
+                    f"{ph.next_label} resumes {nxt}.",
+                    "info",
+                )
+            )
+
     # Training
     active = health.get_active_session(db, uid)
     if active is not None:
@@ -100,14 +130,23 @@ def build_briefing(db: Session, uid: int, name: str) -> BriefingVM:
         )
 
     comp = health.composition(db, uid)
-    if comp and comp.muscle_delta_28d is not None and comp.muscle_delta_28d <= -1.5:
-        lines.append(
-            BriefLine(
-                f"Muscle mass down {-comp.muscle_delta_28d:.1f} kg in 4 weeks. Keep protein high "
-                "and keep the heavy sets heavy.",
-                "warn",
+    if comp and comp.muscle_delta_28d is not None:
+        if not comp.muscle_delta_reliable and comp.muscle_delta_28d <= -1:
+            lines.append(
+                BriefLine(
+                    f"Scale muscle down {-comp.muscle_delta_28d:.1f} kg since before the PSMF: "
+                    "that's glycogen and water, not muscle. Judge the trend from week 3 on.",
+                    "info",
+                )
             )
-        )
+        elif comp.muscle_delta_28d <= -1.5:
+            lines.append(
+                BriefLine(
+                    f"Muscle mass down {-comp.muscle_delta_28d:.1f} kg in 4 weeks. "
+                    "Keep protein high and keep the heavy sets heavy.",
+                    "warn",
+                )
+            )
 
     # Body weight trend
     w = health.weight_trend(db, uid, days=14)

@@ -41,6 +41,12 @@ assistant and voice/kiosk mode come next. See [PLAN.md](PLAN.md).
   (aggressive cut, cut, maintain or bulk), with protein and fat scaled to a healthy
   reference weight. It follows your 7-day average weight, and the briefing tells you when
   your targets have drifted.
+- **PSMF blocks**: plan a protein-sparing modified fast (2–12 weeks) with a diet break at
+  maintenance afterwards. Targets switch automatically on each phase change (PSMF macros:
+  protein for lean mass, ~40 g carbs, ~25 g fat). The briefing counts the days and reminds
+  you about electrolytes, and the muscle-loss warning knows that early scale "muscle" drops
+  are glycogen and water. Plan or stop it in Fuel → Profile, or with a [psmf] section in
+  profile.toml.
   Macros are snapshotted per entry, so editing a food never rewrites history.
 - **Training**: routines with target sets and rep ranges. Live sessions show last time's
   numbers and suggest the next load. One tap logs a set (with +/− steppers, RPE and warm-up

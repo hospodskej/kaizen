@@ -20,7 +20,7 @@ from app.modules.health.services.nutrition import (
     target_macros,
 )
 from app.modules.health.services.profile import estimate as energy_estimate
-from app.modules.health.services.profile import target_drift
+from app.modules.health.services.profile import phase_status, target_drift
 from app.modules.health.services.training import (
     get_active_session,
     key_lift_progress,
@@ -47,6 +47,7 @@ __all__ = [
     "list_routines",
     "log_meal",
     "log_weight",
+    "phase_status",
     "recent_prs",
     "search_foods",
     "suggested_grams",

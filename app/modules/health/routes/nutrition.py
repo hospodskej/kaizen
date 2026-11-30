@@ -11,7 +11,14 @@ from app.core import clock
 from app.core.errors import DomainError, NotFound
 from app.db import get_session
 from app.modules.health.models import Activity, Aim, MealType, Sex
-from app.modules.health.schemas import FoodIn, MealEntryIn, MealEntryUpdate, ProfileIn, TargetsIn
+from app.modules.health.schemas import (
+    FoodIn,
+    MealEntryIn,
+    MealEntryUpdate,
+    ProfileIn,
+    PsmfPlanIn,
+    TargetsIn,
+)
 from app.modules.health.services import nutrition as svc
 from app.modules.health.services import profile as profile_svc
 from app.security.deps import current_user_id, safe_next
@@ -305,11 +312,14 @@ def _profile_page(request: Request, db: Session, uid: int, values, errors, statu
             values=values,
             errors=errors,
             est=profile_svc.estimate(db, uid),
+            psmf=profile_svc.estimate(db, uid, Aim.psmf),
+            phase=profile_svc.phase_status(db, uid),
+            next_monday=clock.today() + timedelta(days=(7 - clock.today().weekday()) % 7 or 7),
             current=svc.get_targets(db, uid),
             weight=profile_svc.current_weight(db, uid),
             sexes=[(s.value, s.value.title()) for s in Sex],
             activities=[(a.value, profile_svc.ACTIVITY_LABEL[a]) for a in Activity],
-            aims=[(a.value, profile_svc.AIM_LABEL[a]) for a in Aim],
+            aims=[(a.value, profile_svc.AIM_LABEL[a]) for a in Aim if a != Aim.psmf],
         ),
         status_code=status,
     )
@@ -343,3 +353,35 @@ def profile_apply_targets(request: Request, db: DB, uid: UID) -> Response:
         "/nutrition",
         flash=("ok", f"Targets set: {est.target_kcal:,.0f} kcal · {est.protein_g:.0f} g protein."),
     )
+
+
+@router.post("/profile/psmf")
+async def psmf_plan(request: Request, db: DB, uid: UID) -> Response:
+    data, errors = parse(PsmfPlanIn, form_values(await request.form()))
+    if errors:
+        return redirect(
+            request, "/nutrition/profile#psmf", flash=("error", "; ".join(errors.values()))
+        )
+    try:
+        st = profile_svc.plan_psmf(db, uid, data)  # type: ignore[arg-type]
+    except DomainError as exc:
+        return redirect(request, "/nutrition/profile#psmf", flash=("error", exc.message))
+    return redirect(
+        request,
+        "/nutrition/profile#psmf",
+        flash=(
+            "ok",
+            f"PSMF planned: {st.start_date.strftime('%a %d %b')} – "
+            f"{st.end_date.strftime('%a %d %b')}, then a diet break. "
+            "Targets switch automatically.",
+        ),
+    )
+
+
+@router.post("/profile/psmf/stop")
+def psmf_stop(request: Request, db: DB, uid: UID) -> Response:
+    try:
+        msg = profile_svc.stop_psmf(db, uid)
+    except DomainError as exc:
+        return redirect(request, "/nutrition/profile#psmf", flash=("error", exc.message))
+    return redirect(request, "/nutrition/profile#psmf", flash=("ok", msg))
