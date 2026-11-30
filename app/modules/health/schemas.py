@@ -9,7 +9,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.modules.health.models import MealType, MuscleGroup
+from app.modules.health.models import Activity, Aim, MealType, MuscleGroup, Sex
 
 
 class _In(BaseModel):
@@ -220,3 +220,31 @@ class PersonalRecord:
     weight_kg: float
     reps: int
     at: datetime
+
+
+# --------------------------------------------------------------------------- body profile
+
+
+class ProfileIn(_In):
+    sex: Sex = Field(description="Used by the BMR formula")
+    birth_year: int = Field(ge=1900, le=2100, description="Year of birth")
+    height_cm: float = Field(ge=100, le=250, description="Height in cm")
+    activity: Activity = Field(
+        default=Activity.desk_training, description="Daily activity including training"
+    )
+    aim: Aim = Field(default=Aim.maintain, description="cut_aggressive, cut, maintain or bulk")
+
+
+@dataclass
+class EnergyEstimate:
+    weight_kg: float
+    weight_source: str  # "7-day average", "latest weigh-in"
+    age: int
+    bmr: float
+    tdee: float
+    target_kcal: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    reference_weight_kg: float
+    weekly_change_kg: float  # expected, negative = loss

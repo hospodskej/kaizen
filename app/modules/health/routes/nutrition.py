@@ -10,9 +10,10 @@ from sqlmodel import Session
 from app.core import clock
 from app.core.errors import DomainError, NotFound
 from app.db import get_session
-from app.modules.health.models import MealType
-from app.modules.health.schemas import FoodIn, MealEntryIn, MealEntryUpdate, TargetsIn
+from app.modules.health.models import Activity, Aim, MealType, Sex
+from app.modules.health.schemas import FoodIn, MealEntryIn, MealEntryUpdate, ProfileIn, TargetsIn
 from app.modules.health.services import nutrition as svc
+from app.modules.health.services import profile as profile_svc
 from app.security.deps import current_user_id, safe_next
 from app.web.forms import (
     default_time_for,
@@ -266,6 +267,7 @@ def targets(request: Request, db: DB, uid: UID) -> Response:
             history=svc.target_history(db, uid),
             values=current.model_dump() if current else {},
             errors={},
+            suggestion=profile_svc.estimate(db, uid),
         ),
     )
 
@@ -289,3 +291,55 @@ async def targets_save(request: Request, db: DB, uid: UID) -> Response:
         )
     svc.set_targets(db, uid, data)  # type: ignore[arg-type]
     return redirect(request, "/nutrition", flash=("ok", "Targets saved."))
+
+
+# --------------------------------------------------------------------------- profile
+
+
+def _profile_page(request: Request, db: Session, uid: int, values, errors, status=200):
+    return render(
+        request,
+        "health/nutrition/profile.html",
+        _ctx(
+            page_title="Profile",
+            values=values,
+            errors=errors,
+            est=profile_svc.estimate(db, uid),
+            current=svc.get_targets(db, uid),
+            weight=profile_svc.current_weight(db, uid),
+            sexes=[(s.value, s.value.title()) for s in Sex],
+            activities=[(a.value, profile_svc.ACTIVITY_LABEL[a]) for a in Activity],
+            aims=[(a.value, profile_svc.AIM_LABEL[a]) for a in Aim],
+        ),
+        status_code=status,
+    )
+
+
+@router.get("/profile")
+def profile(request: Request, db: DB, uid: UID) -> Response:
+    p = profile_svc.get_profile(db, uid)
+    values = p.model_dump() if p else {"activity": "desk_training", "aim": "maintain"}
+    return _profile_page(request, db, uid, values, {})
+
+
+@router.post("/profile")
+async def profile_save(request: Request, db: DB, uid: UID) -> Response:
+    values = form_values(await request.form())
+    data, errors = parse(ProfileIn, values)
+    if errors:
+        return _profile_page(request, db, uid, values, errors, 422)
+    profile_svc.save_profile(db, uid, data)  # type: ignore[arg-type]
+    return redirect(request, "/nutrition/profile", flash=("ok", "Profile saved."))
+
+
+@router.post("/profile/apply-targets")
+def profile_apply_targets(request: Request, db: DB, uid: UID) -> Response:
+    try:
+        est = profile_svc.apply_suggested_targets(db, uid)
+    except DomainError as exc:
+        return redirect(request, "/nutrition/profile", flash=("error", exc.message))
+    return redirect(
+        request,
+        "/nutrition",
+        flash=("ok", f"Targets set: {est.target_kcal:,.0f} kcal · {est.protein_g:.0f} g protein."),
+    )

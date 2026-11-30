@@ -21,6 +21,11 @@
       {{ field("effective_from", "Effective from", values, errors, type="date", hint="defaults to today; past days keep their old targets") }}
       <button class="btn btn--block" type="submit">Save targets</button>
     </form>
+    {% if suggestion %}
+    <p class="small-print dim">Your profile suggests {{ suggestion.target_kcal|num }} kcal · P {{ suggestion.protein_g|num }} · C {{ suggestion.carbs_g|num }} · F {{ suggestion.fat_g|num }}. <a class="link" href="/nutrition/profile">See how</a></p>
+    {% else %}
+    <p class="small-print dim">Don't know your numbers? <a class="link" href="/nutrition/profile">Fill in your profile</a> and get suggested targets.</p>
+    {% endif %}
   {% endcall %}
   {% call panel("HI", "History", meta=("%d versions"|format(history|length))) %}
     <ul class="rows">

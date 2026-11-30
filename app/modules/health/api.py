@@ -19,6 +19,8 @@ from app.modules.health.services.nutrition import (
     suggested_grams,
     target_macros,
 )
+from app.modules.health.services.profile import estimate as energy_estimate
+from app.modules.health.services.profile import target_drift
 from app.modules.health.services.training import (
     get_active_session,
     key_lift_progress,
@@ -36,6 +38,7 @@ __all__ = [
     "WorkoutSummary",
     "average_daily",
     "day_summary",
+    "energy_estimate",
     "get_active_session",
     "get_targets",
     "key_lift_progress",
@@ -46,6 +49,7 @@ __all__ = [
     "recent_prs",
     "search_foods",
     "suggested_grams",
+    "target_drift",
     "target_macros",
     "weight_trend",
 ]

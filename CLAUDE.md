@@ -8,7 +8,8 @@ Tailscale. See PLAN.md for architecture and roadmap, SECURITY.md for the threat 
 - `make dev`: one-command local run (sync deps, create .env, migrate, seed, serve on 127.0.0.1:8000)
 - `make test` / `make lint` / `make fmt` / `make check`
 - `uv run alembic revision --autogenerate -m "<what>"`: after any model change
-- `uv run kaizen --help`: admin CLI (`init`, `user create|passwd`, `demo`, `backup`)
+- `uv run kaizen --help`: admin CLI (`init`, `user create|passwd`, `profile apply`, `demo`, `backup`)
+- `profile.toml` is personal health data: it is git-ignored and must never be committed.
 - Reset a dev database: delete `data/kaizen.db*`, then `make migrate seed`
 
 Always run `make check` before committing. Tests and ruff must be green.

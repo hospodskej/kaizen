@@ -141,6 +141,47 @@ def cmd_backup(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_profile_apply(args: argparse.Namespace) -> int:
+    """Create/update an account from a profile file (instead of demo data)."""
+    from pathlib import Path
+
+    from app.modules.health.seed import seed_food_library
+    from app.seed.profile import apply, load_file
+
+    path = Path(args.file)
+    if not path.exists():
+        print(f"error: {path} not found (copy profile.example.toml to start)", file=sys.stderr)
+        return 1
+    settings = get_settings()
+    with _session() as db:
+        try:
+            spec = load_file(path)
+        except DomainError as exc:
+            print(f"error: {exc.message}", file=sys.stderr)
+            return 1
+        seed_food_library(db)
+        user = auth.get_user_by_username(db, spec.account.username)
+        if user is None:
+            print(f"Creating user {spec.account.username.lower()!r}.")
+            try:
+                user = auth.create_user(db, spec.account.username, _ask_password())
+            except (DomainError, ValueError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+        try:
+            for line in apply(db, user, spec):
+                print("  " + line)
+        except DomainError as exc:
+            print(f"error: {exc.message}", file=sys.stderr)
+            return 1
+        username = user.username
+    tz = spec.account.timezone
+    if tz and tz != settings.tz:
+        print(f"note: set KAIZEN_TZ={tz} in .env (currently {settings.tz}) and restart.")
+    print(f"Profile applied to {username!r}.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kaizen", description="Kaizen administration")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -154,6 +195,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_demo = sub.add_parser("demo", help="load realistic demo data into an empty account")
     p_demo.add_argument("username", nargs="?", help="defaults to the first user")
     p_demo.set_defaults(func=cmd_demo)
+
+    p_profile = sub.add_parser("profile", help="set up an account from a profile file")
+    profile_sub = p_profile.add_subparsers(dest="profile_command", required=True)
+    p_apply = profile_sub.add_parser("apply", help="apply profile.toml (safe to re-run)")
+    p_apply.add_argument("file", nargs="?", default="profile.toml")
+    p_apply.set_defaults(func=cmd_profile_apply)
 
     p_backup = sub.add_parser("backup", help="copy the database to a backup file")
     p_backup.add_argument("path", nargs="?", help="default: <db dir>/backups/kaizen-<time>.db")

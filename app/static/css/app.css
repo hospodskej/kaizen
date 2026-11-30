@@ -899,3 +899,8 @@ a.session:hover .session__name { color: var(--accent); }
 .reply__a { font-size: 0.9375rem; }
 .reply__hints { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .reply__hints .chip-btn { min-height: 2rem; font-size: 0.75rem; }
+.readouts--macros { grid-template-columns: repeat(3, 1fr); margin-top: 0.5rem; }
+.readouts dd { white-space: nowrap; }
+@media (max-width: 560px) {
+  .readouts--energy { grid-template-columns: repeat(2, 1fr); }
+}
