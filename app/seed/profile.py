@@ -59,6 +59,8 @@ class BodySpec(_M):
     birth_year: int = Field(ge=1900, le=2100)
     height_cm: float = Field(ge=100, le=250)
     weight_kg: float | None = Field(default=None, ge=20, le=400)
+    muscle_kg: float | None = Field(default=None, ge=10, le=200)
+    fat_pct: float | None = Field(default=None, ge=2, le=75)
     activity: Activity = Activity.desk_training
     aim: Aim = Aim.maintain
 
@@ -195,8 +197,14 @@ def apply(session: Session, user: User, spec: ProfileFile) -> list[str]:
                 )
             ).first()
             if not logged_today:
-                body.log_weight(session, uid, BodyWeightIn(weight_kg=b.weight_kg))
-                out.append(f"Weigh-in: {b.weight_kg:g} kg.")
+                body.log_weight(
+                    session,
+                    uid,
+                    BodyWeightIn(weight_kg=b.weight_kg, muscle_kg=b.muscle_kg, fat_pct=b.fat_pct),
+                )
+                extra = f", muscle {b.muscle_kg:g} kg" if b.muscle_kg else ""
+                extra += f", fat {b.fat_pct:g}%" if b.fat_pct else ""
+                out.append(f"Weigh-in: {b.weight_kg:g} kg{extra}.")
 
     if spec.targets:
         t = spec.targets
@@ -215,7 +223,7 @@ def apply(session: Session, user: User, spec: ProfileFile) -> list[str]:
             out.append(
                 f"Targets (suggested): {est.target_kcal:,.0f} kcal · P {est.protein_g:.0f} · "
                 f"C {est.carbs_g:.0f} · F {est.fat_g:.0f}  "
-                f"[BMR {est.bmr:,.0f}, maintenance {est.tdee:,.0f}, "
+                f"[{est.formula} BMR {est.bmr:,.0f}, maintenance {est.tdee:,.0f}, "
                 f"≈ {est.weekly_change_kg:+.1f} kg/week]"
             )
         except DomainError as exc:

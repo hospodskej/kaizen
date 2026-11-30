@@ -345,6 +345,7 @@ def weight(request: Request, db: DB, uid: UID) -> Response:
             "weight",
             page_title="Body weight",
             trend=body.trend(db, uid, days=90),
+            comp=body.composition(db, uid),
             rows=body.list_weights(db, uid, limit=60),
             now_value=local_input_value(clock.now_utc()),
         ),
@@ -365,7 +366,12 @@ async def weight_log(request: Request, db: DB, uid: UID) -> Response:
     except DomainError as exc:
         return redirect(request, return_to, flash=("error", exc.message))
     t = body.trend(db, uid, days=7)
-    msg = f"Logged {row.weight_kg:g} kg."
+    msg = f"Logged {row.weight_kg:g} kg"
+    if row.muscle_kg:
+        msg += f", muscle {row.muscle_kg:g} kg"
+    if row.fat_pct:
+        msg += f", fat {row.fat_pct:g}%"
+    msg += "."
     if t.avg7 is not None:
         msg += f" 7-day average {t.avg7:.1f} kg."
     return redirect(request, return_to, flash=("ok", msg))

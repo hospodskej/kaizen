@@ -13,6 +13,7 @@ Every command returns a Reply. Phase 3 will route anything unmatched to the AI a
 import re
 from dataclasses import dataclass, field
 
+from pydantic import ValidationError
 from sqlmodel import Session
 
 from app.core import clock
@@ -26,6 +27,7 @@ HELP_EXAMPLES = [
     "200g chicken breast",
     "oats 80",
     "weight 82.4",
+    "weight 130 muscle 80",
     "task essay draft fri #uni",
     "today",
 ]
@@ -76,16 +78,44 @@ def _log_food(db: Session, uid: int, query: str, grams: float) -> Reply:
     )
 
 
-def _log_weight(db: Session, uid: int, kg: float) -> Reply:
+MUSCLE_RE = re.compile(
+    rf"(?:muscle|mm|svaly)\s*[:=]?\s*{NUM}|{NUM}\s*(?:kg)?\s*(?:muscle|mm)", re.I
+)
+FAT_RE = re.compile(rf"(?:fat|bf|tuk)\s*[:=]?\s*{NUM}\s*%?|{NUM}\s*%\s*(?:fat|bf)?", re.I)
+
+
+def _composition(rest: str) -> tuple[float | None, float | None]:
+    muscle = fat = None
+    if m := MUSCLE_RE.search(rest):
+        muscle = _num(m[1] or m[2])
+    if m := FAT_RE.search(rest):
+        fat = _num(m[1] or m[2])
+    return muscle, fat
+
+
+def _log_weight(db: Session, uid: int, kg: float, rest: str = "") -> Reply:
+    muscle, fat = _composition(rest)
     try:
-        health.log_weight(db, uid, BodyWeightIn(weight_kg=kg))
-    except (DomainError, ValueError) as exc:
-        return Reply(str(getattr(exc, "message", exc)).split("\n")[0], "warn")
+        health.log_weight(db, uid, BodyWeightIn(weight_kg=kg, muscle_kg=muscle, fat_pct=fat))
+    except ValidationError as exc:
+        return Reply(exc.errors()[0]["msg"].removeprefix("Value error, "), "warn")
+    except DomainError as exc:
+        return Reply(exc.message, "warn")
     t = health.weight_trend(db, uid, days=14)
     trend = ""
     if t.delta_7d is not None:
         trend = f" 7-day average {t.avg7:.1f} kg ({t.delta_7d:+.1f} this week)."
-    return Reply(f"Logged {kg:g} kg.{trend}", changed=True)
+    comp = ""
+    if muscle is not None or fat is not None:
+        c = health.composition(db, uid)
+        parts = []
+        if muscle is not None:
+            parts.append(f"muscle {muscle:g} kg")
+        if fat is not None:
+            parts.append(f"fat {fat:g}%")
+        comp = f" ({', '.join(parts)}"
+        comp += f"; lean mass ≈ {c.lean_kg:.1f} kg)" if c else ")"
+    return Reply(f"Logged {kg:g} kg{comp}.{trend}", changed=True)
 
 
 def _add_task(db: Session, uid: int, text: str) -> Reply:
@@ -123,8 +153,8 @@ def _today(db: Session, uid: int) -> Reply:
 PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"^(?:help|\?|commands)$", re.I), "help"),
     (re.compile(r"^(?:today|status|summary)$", re.I), "today"),
-    (re.compile(rf"^(?:weight|weigh(?:ed)?|bw|w)\s*[:=]?\s*{NUM}\s*(?:kg)?$", re.I), "weight"),
-    (re.compile(rf"^{NUM}\s*kg$", re.I), "weight"),
+    (re.compile(rf"^(?:weight|weigh(?:ed)?|bw|w)\s*[:=]?\s*{NUM}\s*(?:kg)?(.*)$", re.I), "weight"),
+    (re.compile(rf"^{NUM}\s*kg((?:\s+.*)?)$", re.I), "weight"),
     (re.compile(r"^(?:task|todo|to-do|remind me to|t)\s*[:]?\s+(.+)$", re.I), "task"),
     (re.compile(rf"^(?:log|ate|eat|had)?\s*{NUM}\s*(?:g|gr|grams?)\s+(.+)$", re.I), "food_gq"),
     (re.compile(rf"^(?:log|ate|eat|had)?\s*(.+?)\s+{NUM}\s*(?:g|gr|grams?)?$", re.I), "food_qg"),
@@ -144,7 +174,7 @@ def run(db: Session, uid: int, text: str) -> Reply:
         if kind == "today":
             return _today(db, uid)
         if kind == "weight":
-            return _log_weight(db, uid, _num(m[1]))
+            return _log_weight(db, uid, _num(m[1]), m[2] or "")
         if kind == "task":
             return _add_task(db, uid, m[1])
         if kind == "food_gq":

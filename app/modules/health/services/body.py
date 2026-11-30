@@ -7,7 +7,11 @@ from sqlmodel import Session, col, select
 from app.core import clock
 from app.core.errors import DomainError, NotFound
 from app.modules.health.models import BodyWeight
-from app.modules.health.schemas import BodyWeightIn, WeightTrend
+from app.modules.health.schemas import BodyWeightIn, Composition, WeightTrend
+
+# Smart scales report "muscle mass" without bone; bone is roughly 4.5% of fat-free mass.
+BONE_SHARE_OF_LEAN = 0.045
+COMPOSITION_MAX_AGE_DAYS = 90
 
 
 def log_weight(session: Session, user_id: int, data: BodyWeightIn) -> BodyWeight:
@@ -16,7 +20,14 @@ def log_weight(session: Session, user_id: int, data: BodyWeightIn) -> BodyWeight
         raise DomainError("measured_at must include a time zone")
     if at > clock.now_utc() + timedelta(hours=1):
         raise DomainError("Can't log a weigh-in in the future")
-    row = BodyWeight(user_id=user_id, measured_at=at, weight_kg=data.weight_kg, note=data.note)
+    row = BodyWeight(
+        user_id=user_id,
+        measured_at=at,
+        weight_kg=data.weight_kg,
+        muscle_kg=data.muscle_kg,
+        fat_pct=data.fat_pct,
+        note=data.note,
+    )
     session.add(row)
     session.commit()
     session.refresh(row)
@@ -97,4 +108,47 @@ def trend(session: Session, user_id: int, days: int = 56) -> WeightTrend:
         labels=labels,
         values=values,
         avg_series=avg_series,
+    )
+
+
+def lean_mass(weight_kg: float, muscle_kg: float | None, fat_pct: float | None) -> float | None:
+    """Fat-free mass: from body fat % if known, else from scale muscle mass plus bone."""
+    if fat_pct is not None:
+        return weight_kg * (1 - fat_pct / 100)
+    if muscle_kg is not None:
+        return muscle_kg / (1 - BONE_SHARE_OF_LEAN)
+    return None
+
+
+def composition(session: Session, user_id: int) -> Composition | None:
+    """Most recent weigh-in with composition data (within 90 days)."""
+    since = clock.now_utc() - timedelta(days=COMPOSITION_MAX_AGE_DAYS)
+    rows = session.exec(
+        select(BodyWeight)
+        .where(
+            BodyWeight.user_id == user_id,
+            BodyWeight.measured_at >= since,
+            (col(BodyWeight.muscle_kg).is_not(None)) | (col(BodyWeight.fat_pct).is_not(None)),
+        )
+        .order_by(col(BodyWeight.measured_at).desc())
+    ).all()
+    if not rows:
+        return None
+    r = rows[0]
+    lean = lean_mass(r.weight_kg, r.muscle_kg, r.fat_pct)
+    assert lean is not None
+    delta = None
+    if r.muscle_kg is not None:
+        cutoff = r.measured_at - timedelta(days=21)
+        older = [o for o in rows if o.muscle_kg is not None and o.measured_at <= cutoff]
+        if older:
+            delta = round(r.muscle_kg - older[0].muscle_kg, 1)
+    return Composition(
+        at=r.measured_at,
+        weight_kg=r.weight_kg,
+        muscle_kg=r.muscle_kg,
+        fat_pct=r.fat_pct if r.fat_pct is not None else round((1 - lean / r.weight_kg) * 100, 1),
+        lean_kg=round(lean, 1),
+        fat_kg=round(r.weight_kg - lean, 1),
+        muscle_delta_28d=delta,
     )

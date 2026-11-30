@@ -88,6 +88,9 @@ class WeightVM:
     labels: list[str] = field(default_factory=list)
     values: list[float | None] = field(default_factory=list)
     avg_series: list[float | None] = field(default_factory=list)
+    muscle_kg: float | None = None
+    muscle_delta: float | None = None
+    fat_pct: float | None = None
 
 
 @dataclass

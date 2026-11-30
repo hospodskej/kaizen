@@ -225,6 +225,9 @@ class BodyWeight(SQLModel, table=True):
     user_id: int = Field(foreign_key="users.id", index=True)
     measured_at: datetime = utc_field(index=True)
     weight_kg: float
+    # Optional body composition from a smart scale (bioimpedance).
+    muscle_kg: float | None = None  # scale "muscle mass": lean soft tissue, excl. bone
+    fat_pct: float | None = None
     note: str | None = Field(default=None, max_length=200)
     created_at: datetime = created_at_field()
 

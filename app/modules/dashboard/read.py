@@ -109,7 +109,19 @@ def goals(db: Session, uid: int) -> list[GoalVM]:
 
 def weight(db: Session, uid: int) -> WeightVM:
     t = health.weight_trend(db, uid, days=56)
-    return WeightVM(t.latest, t.delta_7d, t.delta_28d, t.avg7, t.labels, t.values, t.avg_series)
+    c = health.composition(db, uid)
+    return WeightVM(
+        t.latest,
+        t.delta_7d,
+        t.delta_28d,
+        t.avg7,
+        t.labels,
+        t.values,
+        t.avg_series,
+        muscle_kg=c.muscle_kg if c else None,
+        muscle_delta=c.muscle_delta_28d if c else None,
+        fat_pct=c.fat_pct if c else None,
+    )
 
 
 def briefing(db: Session, uid: int) -> BriefingVM:

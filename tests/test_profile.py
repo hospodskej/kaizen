@@ -118,3 +118,92 @@ def test_profile_pages(auth_client, csrf, session, user):
     )
     assert r.status_code == 303
     assert nutrition.get_targets(session, user.id).kcal == 2430
+
+
+# --------------------------------------------------------------------------- body composition
+
+
+def test_lean_mass_from_scale():
+    assert body.lean_mass(130, 80, None) == pytest.approx(83.77, abs=0.01)  # muscle + bone
+    assert body.lean_mass(100, 70, 30) == pytest.approx(70)  # body fat % wins when given
+    assert body.lean_mass(100, None, None) is None
+
+
+def test_weigh_in_rejects_impossible_muscle():
+    with pytest.raises(ValueError):
+        BodyWeightIn(weight_kg=80, muscle_kg=85)
+
+
+def test_katch_mcardle_used_when_composition_known(session, user):
+    svc.save_profile(
+        session,
+        user.id,
+        ProfileIn(
+            sex=Sex.male,
+            birth_year=2002,
+            height_cm=189,
+            activity=Activity.desk_training,
+            aim=Aim.cut_aggressive,
+        ),
+    )
+    body.log_weight(session, user.id, BodyWeightIn(weight_kg=130))
+    assert svc.estimate(session, user.id).formula == "Mifflin-St Jeor"
+    body.log_weight(session, user.id, BodyWeightIn(weight_kg=130, muscle_kg=80))
+    e = svc.estimate(session, user.id)
+    assert e.formula == "Katch-McArdle" and e.lean_kg == pytest.approx(83.8)
+    assert e.bmr == pytest.approx(2179, abs=2) and e.bmr_mifflin == 2366
+    assert e.target_kcal == 2210  # 30% deficit cap
+    assert e.protein_g == 195  # 2.3 g per kg lean mass
+    c = body.composition(session, user.id)
+    assert c.fat_pct == pytest.approx(35.6) and c.fat_kg == pytest.approx(46.2)
+
+
+def test_muscle_trend_and_briefing_warning(session, user):
+    from datetime import UTC, datetime, timedelta
+
+    from app.core import clock
+    from app.modules.dashboard.briefing import build_briefing
+
+    t0 = datetime(2026, 3, 1, 7, 0, tzinfo=UTC)
+    clock.freeze(t0)
+    body.log_weight(session, user.id, BodyWeightIn(weight_kg=130, muscle_kg=80))
+    clock.freeze(t0 + timedelta(days=28))
+    body.log_weight(session, user.id, BodyWeightIn(weight_kg=126, muscle_kg=78))
+    assert body.composition(session, user.id).muscle_delta_28d == pytest.approx(-2.0)
+    lines = [line.text for line in build_briefing(session, user.id, "x").lines]
+    assert any(line.startswith("Muscle mass down 2.0 kg") for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("text", "muscle", "fat"),
+    [
+        ("weight 130 muscle 80", 80, None),
+        ("130 kg 80 muscle", 80, None),
+        ("w 130 mm 80 fat 35.5", 80, 35.5),
+        ("weight 130 35%", None, 35),
+        ("weight 130", None, None),
+    ],
+)
+def test_weight_command_with_composition(session, user, text, muscle, fat):
+    from app.assistant.commands import run
+
+    r = run(session, user.id, text)
+    assert r.changed, r.text
+    [row] = body.list_weights(session, user.id)
+    assert (row.weight_kg, row.muscle_kg, row.fat_pct) == (130, muscle, fat)
+
+
+def test_weight_command_impossible_muscle(session, user):
+    from app.assistant.commands import run
+
+    r = run(session, user.id, "weight 80 muscle 90")
+    assert not r.changed and "less than body weight" in r.text
+
+
+def test_weight_page_shows_composition(auth_client, csrf):
+    auth_client.post(
+        "/training/weight", data={"csrf_token": csrf, "weight_kg": "130", "muscle_kg": "80"}
+    )
+    page = auth_client.get("/training/weight")
+    assert "muscle 80.0 kg" in page.text and "Lean mass" in page.text
+    assert "MUSCLE" in auth_client.get("/hud/panel/mass").text

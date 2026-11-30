@@ -99,6 +99,16 @@ def build_briefing(db: Session, uid: int, name: str) -> BriefingVM:
             )
         )
 
+    comp = health.composition(db, uid)
+    if comp and comp.muscle_delta_28d is not None and comp.muscle_delta_28d <= -1.5:
+        lines.append(
+            BriefLine(
+                f"Muscle mass down {-comp.muscle_delta_28d:.1f} kg in 4 weeks. Keep protein high "
+                "and keep the heavy sets heavy.",
+                "warn",
+            )
+        )
+
     # Body weight trend
     w = health.weight_trend(db, uid, days=14)
     if w.delta_7d is not None and abs(w.delta_7d) >= 0.2:

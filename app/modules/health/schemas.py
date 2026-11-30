@@ -155,8 +155,20 @@ class SetUpdate(_In):
 
 class BodyWeightIn(_In):
     weight_kg: float = Field(ge=20, le=400, description="Body weight in kg")
+    muscle_kg: float | None = Field(
+        default=None, ge=10, le=200, description="Smart-scale muscle mass in kg (optional)"
+    )
+    fat_pct: float | None = Field(
+        default=None, ge=2, le=75, description="Smart-scale body fat in % (optional)"
+    )
     measured_at: datetime | None = Field(default=None, description="Defaults to now")
     note: str | None = Field(default=None, max_length=200)
+
+    @model_validator(mode="after")
+    def _plausible(self) -> "BodyWeightIn":
+        if self.muscle_kg is not None and self.muscle_kg >= self.weight_kg:
+            raise ValueError("muscle mass must be less than body weight")
+        return self
 
 
 @dataclass
@@ -214,6 +226,19 @@ class WeightTrend:
 
 
 @dataclass
+class Composition:
+    """Latest smart-scale reading, with derived lean and fat mass."""
+
+    at: datetime
+    weight_kg: float
+    muscle_kg: float | None
+    fat_pct: float | None
+    lean_kg: float  # fat-free mass (muscle + bone, or weight minus fat)
+    fat_kg: float
+    muscle_delta_28d: float | None = None
+
+
+@dataclass
 class PersonalRecord:
     exercise: str
     e1rm: float
@@ -248,3 +273,6 @@ class EnergyEstimate:
     fat_g: float
     reference_weight_kg: float
     weekly_change_kg: float  # expected, negative = loss
+    formula: str = "Mifflin-St Jeor"
+    lean_kg: float | None = None
+    bmr_mifflin: float | None = None
