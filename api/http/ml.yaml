@@ -1,0 +1,33 @@
+# Internal HTTP API of the Python ML service. Only the backend calls it; it is never
+# exposed outside the server.
+openapi: 3.1.0
+info:
+  title: Kaizen ML service
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      summary: Is the ML service up?
+      operationId: getHealth
+      responses:
+        "200":
+          description: The service is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, service, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+          example: ml
+        version:
+          type: string
+          example: 0.1.0

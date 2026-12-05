@@ -1,0 +1,44 @@
+# Public HTTP API of the Go backend. The web app (and later the phone, scripts, the AI
+# assistant) only ever talk to these endpoints.
+openapi: 3.1.0
+info:
+  title: Kaizen backend API
+  version: 0.1.0
+servers:
+  - url: /api/v1
+paths:
+  /health:
+    get:
+      summary: Is the backend up, and can it reach the services it depends on?
+      operationId: getHealth
+      responses:
+        "200":
+          description: Backend is up (dependencies may still be degraded).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, service, version, dependencies]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+          description: "ok when every dependency is reachable, otherwise degraded."
+        service:
+          type: string
+          example: backend
+        version:
+          type: string
+          example: 0.1.0
+        dependencies:
+          type: object
+          description: Reachability of each internal service, by name.
+          additionalProperties:
+            type: string
+            enum: [ok, unreachable]
+          example:
+            ml: ok

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kaizen.local/api/mqtt/heartbeat.schema.json",
+  "title": "Device heartbeat",
+  "description": "Published by every device to kaizen/v1/<device-id>/heartbeat about once a minute.",
+  "type": "object",
+  "required": ["v", "uptime_s", "firmware"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1, "description": "Payload schema version." },
+    "uptime_s": { "type": "integer", "minimum": 0, "description": "Seconds since boot." },
+    "firmware": { "type": "string", "maxLength": 32, "description": "Firmware version, e.g. 0.1.0." },
+    "rssi_dbm": { "type": "integer", "minimum": -127, "maximum": 0, "description": "Wi-Fi signal strength." }
+  }
+}

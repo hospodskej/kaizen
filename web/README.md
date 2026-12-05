@@ -1,0 +1,34 @@
+# web: Svelte + TypeScript
+
+Everything you see in the browser. Talks only to the Go backend, under `/api/v1`.
+
+```bash
+npm install         # once
+npm run dev         # http://localhost:5173, live reload; /api is proxied to the backend
+npm run check       # type-check (fails on warnings)
+npm test            # unit tests (Vitest)
+npm run build       # production files in dist/ (served by the backend)
+npm run gen:api     # regenerate src/lib/api/schema.d.ts from ../api/http/backend.yaml
+```
+
+## Layout
+
+```
+src/
+  main.ts                 entry point: mounts App into index.html
+  App.svelte              the page
+  app.css                 global styles
+  lib/
+    api/                  the only code that talks to the backend
+      client.ts           typed fetch functions
+      schema.d.ts         GENERATED from the contract: don't edit by hand
+    network/              the floating neural network
+      network.ts          graph + 3D projection (pure logic)
+      activity.ts         signals and cascades (pure logic)
+      renderer.ts         canvas drawing
+      random.ts           seeded random numbers
+      NeuralNetwork.svelte  wires canvas, loop and browser events
+```
+
+New features get their own folder under `src/lib/`. Keep logic in `.ts` modules with
+tests; keep `.svelte` components about wiring and display.

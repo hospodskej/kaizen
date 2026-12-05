@@ -1,0 +1,34 @@
+# backend: Go
+
+The single public entry point. Serves `/api/v1/...` and, in production, the built web app.
+Calls the ML service over HTTP; will subscribe to device messages over MQTT.
+
+```bash
+go run ./cmd/kaizen-backend          # http://127.0.0.1:8080
+go test ./...                        # tests
+go vet ./... && gofmt -l .           # static checks (gofmt -w . to fix formatting)
+go build -o bin/kaizen-backend ./cmd/kaizen-backend
+```
+
+## Configuration (environment variables)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `KAIZEN_ADDR` | `127.0.0.1:8080` | Where to listen. Localhost only by default. |
+| `KAIZEN_ML_URL` | `http://127.0.0.1:8001` | Base URL of the ML service. |
+| `KAIZEN_WEB_DIR` | *(empty)* | Folder with the built web app to serve at `/` (e.g. `../web/dist`). |
+
+## Layout
+
+```
+cmd/kaizen-backend/main.go   entry point: config → wiring → run, graceful shutdown
+internal/                    private packages (Go forbids importing them from outside)
+  config/                    environment variables → Config
+  httpapi/                   routes, handlers, middleware
+  mlclient/                  calls to the Python ML service
+  version/                   build version (set at build time)
+```
+
+New features get their own package under `internal/` (e.g. `internal/tasks`), with the
+HTTP handler in `httpapi` staying thin. No third-party dependencies so far: add one only
+when the standard library genuinely isn't enough.

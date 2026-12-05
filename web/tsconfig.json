@@ -1,0 +1,29 @@
+// tsconfig.json: how TypeScript checks the code. (TypeScript allows comments in this file.)
+// TypeScript is JavaScript plus types: it catches mistakes before the code runs, then the
+// types are removed and plain JavaScript ships to the browser.
+{
+  // Start from Svelte's recommended settings, then tighten them below.
+  "extends": "@tsconfig/svelte/tsconfig.json",
+  "compilerOptions": {
+    // Which JavaScript version and browser APIs we target and may use.
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+
+    // Strictness: every flag below turns a class of runtime bug into a compile error.
+    "strict": true, // e.g. no accidental `undefined`, no implicit `any`
+    "noUncheckedIndexedAccess": true, // array[i] might be undefined: make us check
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+
+    // Required by modern bundlers: each file must be understandable on its own.
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+
+    "skipLibCheck": true, // don't type-check third-party libraries
+    "noEmit": true // Vite builds the output; TypeScript only checks
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts"]
+}

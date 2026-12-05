@@ -1,57 +1,71 @@
 # Kaizen 改善
 
-A floating neural network. Nothing else.
+A personal system that will grow into an assistant, dashboards and smart devices. Right now
+it's the skeleton: four parts wired together, plus a floating neural network on screen.
 
-![The network](screenshot.jpg)
+![The network](docs/screenshot.jpg)
 
-Built with Svelte 5 and TypeScript, bundled by Vite into a single self-contained
-`dist/index.html`.
+| Part | Language | Folder |
+|---|---|---|
+| Web app | Svelte + TypeScript | [`web/`](web/README.md) |
+| Backend API | Go | [`backend/`](backend/README.md) |
+| AI / ML service | Python | [`ml/`](ml/README.md) |
+| Device firmware | C/C++ (ESP32) | [`firmware/`](firmware/README.md) |
+| Contracts between them | OpenAPI, JSON Schema | [`api/`](api/README.md) |
 
-## Run it
+How it fits together, and why: **[docs/architecture.md](docs/architecture.md)**.
 
-Requires Node.js 20.19+ or 22.12+.
+## Tools you need
+
+| Tool | For | Install |
+|---|---|---|
+| Node.js 22.12+ | web | your package manager or [nvm](https://github.com/nvm-sh/nvm) |
+| Go 1.24+ | backend | https://go.dev/dl/ |
+| uv | ml (manages Python 3.12 for you) | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| PlatformIO | firmware | `uv tool install platformio` |
+| make | shortcuts | `sudo apt install make` (Debian/Ubuntu) |
+| Docker (optional) | running everything at once | https://docs.docker.com/engine/install/ |
+
+## Quick start
 
 ```bash
-npm install
+make setup
+```
+
+Then, in separate terminals:
+
+```bash
+make dev-ml
 ```
 
 ```bash
-npm run dev
-```
-
-Then open http://localhost:5173. Changes reload instantly.
-
-## Build
-
-```bash
-npm run build
-```
-
-This produces `dist/index.html` with all JavaScript and CSS inlined. Open it with a
-double-click, or put it on any static host. No server is needed.
-
-## Check
-
-```bash
-npm run check
+make dev-backend
 ```
 
 ```bash
-npm test
+make dev-web
 ```
 
-`check` type-checks the TypeScript and Svelte code (fails on warnings). `test` runs the
-unit tests for the network and the signals.
+Open http://localhost:5173 for the web app, and http://127.0.0.1:8080/api/v1/health to see
+the backend checking on the ML service.
 
-## How it works
+Run every check and test (do this before each commit):
 
-| File | Role |
-|---|---|
-| `src/lib/network.ts` | Builds the graph (~170 nodes in a sphere, each linked to its nearest neighbours, seeded so the shape is the same every load) and projects it to the screen: slow spin, bob and breath, plus pointer tilt |
-| `src/lib/activity.ts` | Signals travelling along links. On arrival a node flares and may fire onward, so activity ripples through the mesh |
-| `src/lib/renderer.ts` | Draws one frame on a 2D canvas |
-| `src/lib/NeuralNetwork.svelte` | The component: canvas, animation loop, resize, pointer tilt, pausing in hidden tabs, a still frame under reduced motion |
-| `src/App.svelte` | The page: just the network |
+```bash
+make check
+```
 
-The component takes optional props (`nodeCount`, `linksPerNode`, `seed`, `sparkInterval`,
-`cascadeChance`) if you want a different network.
+`make help` lists all commands. To run the server side in Docker instead:
+`make up` (then http://127.0.0.1:8080).
+
+## Learning path
+
+Every file is commented for learning. A good reading order:
+
+1. **TypeScript / Svelte:** `web/src/main.ts` → `App.svelte` → `lib/network/random.ts` →
+   `network.ts` → `activity.ts` → `renderer.ts` → `NeuralNetwork.svelte` → the `.test.ts` files.
+2. **Go:** `backend/cmd/kaizen-backend/main.go` → `internal/config` → `internal/httpapi` →
+   `internal/mlclient` → the `_test.go` files.
+3. **Python:** `ml/src/kaizen_ml/app.py` → `__main__.py` → `ml/tests/`.
+4. **C/C++:** `firmware/src/main.cpp` → `include/config.h` → `lib/kaizen_core/src/topics.h`
+   → `topics.cpp` → `test/test_topics/test_main.cpp`.
