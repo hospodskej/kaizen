@@ -58,6 +58,18 @@ make check
 `make help` lists all commands. To run the server side in Docker instead:
 `make up` (then http://127.0.0.1:8080).
 
+## VS Code
+
+Open `kaizen.code-workspace` (File → Open Workspace from File), and accept the
+recommended extensions. Then:
+
+- **Run everything:** Terminal → Run Task → `dev: all` (ML, backend and web, each in its
+  own terminal), then open http://localhost:5173.
+- **Check before committing:** Terminal → Run Task → `check: all`.
+- **Debug:** Run and Debug panel → "Debug backend (Go)", "Debug ML service (Python)" or
+  "Debug web app (Chrome)". Breakpoints work in each language.
+- **Firmware:** the PlatformIO sidebar (alien icon) has Build, Upload and Monitor.
+
 ## Learning path
 
 Every file is commented for learning. A good reading order:

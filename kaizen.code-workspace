@@ -1,0 +1,148 @@
+{
+  "folders": [
+    { "name": "kaizen", "path": "." },
+    { "name": "web", "path": "web" },
+    { "name": "backend", "path": "backend" },
+    { "name": "ml", "path": "ml" },
+    { "name": "firmware", "path": "firmware" }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/node_modules": true,
+      "**/.venv": true,
+      "**/__pycache__": true,
+      "**/.pytest_cache": true,
+      "**/.ruff_cache": true,
+      "**/.pio": true
+    },
+    "[go]": {
+      "editor.defaultFormatter": "golang.go",
+      "editor.formatOnSave": true
+    },
+    "[python]": {
+      "editor.defaultFormatter": "charliermarsh.ruff",
+      "editor.formatOnSave": true
+    },
+    "python.defaultInterpreterPath": "${workspaceFolder:ml}/.venv/bin/python",
+    "python.testing.pytestEnabled": true,
+    "python.testing.cwd": "${workspaceFolder:ml}",
+    "go.testFlags": ["-v"]
+  },
+  "extensions": {
+    "recommendations": [
+      "svelte.svelte-vscode",
+      "vitest.explorer",
+      "golang.go",
+      "ms-python.python",
+      "charliermarsh.ruff",
+      "platformio.platformio-ide",
+      "redhat.vscode-yaml",
+      "tamasfe.even-better-toml",
+      "ms-azuretools.vscode-docker"
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "dev: all",
+        "detail": "Start the ML service, the backend and the web app together",
+        "dependsOn": ["dev: ml", "dev: backend", "dev: web"],
+        "dependsOrder": "parallel",
+        "problemMatcher": []
+      },
+      {
+        "label": "dev: ml",
+        "type": "shell",
+        "command": "make dev-ml",
+        "options": { "cwd": "${workspaceFolder:kaizen}" },
+        "isBackground": true,
+        "presentation": { "group": "dev", "panel": "dedicated" },
+        "problemMatcher": {
+          "owner": "kaizen-ml",
+          "pattern": { "regexp": "^__never_matches__$" },
+          "background": { "beginsPattern": ".", "endsPattern": "Application startup complete" }
+        }
+      },
+      {
+        "label": "dev: backend",
+        "type": "shell",
+        "command": "make dev-backend",
+        "options": { "cwd": "${workspaceFolder:kaizen}" },
+        "isBackground": true,
+        "presentation": { "group": "dev", "panel": "dedicated" },
+        "problemMatcher": {
+          "owner": "kaizen-backend",
+          "pattern": { "regexp": "^__never_matches__$" },
+          "background": { "beginsPattern": ".", "endsPattern": "backend listening" }
+        }
+      },
+      {
+        "label": "dev: web",
+        "type": "shell",
+        "command": "make dev-web",
+        "options": { "cwd": "${workspaceFolder:kaizen}" },
+        "isBackground": true,
+        "presentation": { "group": "dev", "panel": "dedicated" },
+        "problemMatcher": {
+          "owner": "kaizen-web",
+          "pattern": { "regexp": "^__never_matches__$" },
+          "background": { "beginsPattern": ".", "endsPattern": "Local:" }
+        }
+      },
+      {
+        "label": "check: all",
+        "detail": "Type checks, linters and tests for every part (run before committing)",
+        "type": "shell",
+        "command": "make check",
+        "options": { "cwd": "${workspaceFolder:kaizen}" },
+        "group": { "kind": "test", "isDefault": true },
+        "problemMatcher": []
+      },
+      {
+        "label": "setup",
+        "detail": "Install dependencies for web, backend and ml",
+        "type": "shell",
+        "command": "make setup",
+        "options": { "cwd": "${workspaceFolder:kaizen}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "api: regenerate web types",
+        "type": "shell",
+        "command": "make api",
+        "options": { "cwd": "${workspaceFolder:kaizen}" },
+        "problemMatcher": []
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Debug backend (Go)",
+        "type": "go",
+        "request": "launch",
+        "mode": "auto",
+        "program": "${workspaceFolder:backend}/cmd/kaizen-backend",
+        "cwd": "${workspaceFolder:backend}"
+      },
+      {
+        "name": "Debug ML service (Python)",
+        "type": "debugpy",
+        "request": "launch",
+        "module": "kaizen_ml",
+        "cwd": "${workspaceFolder:ml}",
+        "python": "${workspaceFolder:ml}/.venv/bin/python",
+        "justMyCode": true
+      },
+      {
+        "name": "Debug web app (Chrome)",
+        "type": "chrome",
+        "request": "launch",
+        "url": "http://localhost:5173",
+        "webRoot": "${workspaceFolder:web}"
+      }
+    ]
+  }
+}
