@@ -26,7 +26,8 @@
     "python.defaultInterpreterPath": "${workspaceFolder:ml}/.venv/bin/python",
     "python.testing.pytestEnabled": true,
     "python.testing.cwd": "${workspaceFolder:ml}",
-    "go.testFlags": ["-v"]
+    "go.testFlags": ["-v"],
+    "terminal.integrated.defaultProfile.windows": "Git Bash"
   },
   "extensions": {
     "recommendations": [
@@ -134,6 +135,7 @@
         "module": "kaizen_ml",
         "cwd": "${workspaceFolder:ml}",
         "python": "${workspaceFolder:ml}/.venv/bin/python",
+        "windows": { "python": "${workspaceFolder:ml}/.venv/Scripts/python.exe" },
         "justMyCode": true
       },
       {

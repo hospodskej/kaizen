@@ -1,0 +1,12 @@
+# Line endings: keep every text file as LF ("\n"), on every operating system.
+#
+# Why: Git for Windows converts files to CRLF ("\r\n") on checkout by default. Formatters
+# such as gofmt then see every file as "not formatted", and make/shell scripts can break.
+# With this file, Git checks files out as LF even on Windows. Modern editors (VS Code
+# included) handle LF fine everywhere.
+* text=auto eol=lf
+
+# Binary files: never touch their bytes.
+*.jpg binary
+*.png binary
+*.ico binary

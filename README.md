@@ -70,6 +70,26 @@ recommended extensions. Then:
   "Debug web app (Chrome)". Breakpoints work in each language.
 - **Firmware:** the PlatformIO sidebar (alien icon) has Build, Upload and Monitor.
 
+## Windows
+
+Everything runs natively on Windows, no WSL needed. In PowerShell:
+
+```powershell
+winget install -e --id Git.Git
+winget install -e --id OpenJS.NodeJS.LTS
+winget install -e --id GoLang.Go
+winget install -e --id astral-sh.uv
+winget install -e --id ezwinports.make
+winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT
+```
+
+Then, in a new terminal: `uv tool install platformio`.
+
+WinLibs is a C++ compiler, needed only for the firmware's unit tests on your PC. Use
+**Git Bash** (installed with Git) as your terminal. The Makefile uses bash syntax, and the
+VS Code workspace already picks Git Bash on Windows. The ESP32 shows up as a `COM` port,
+and PlatformIO finds it by itself. `make up` needs Docker Desktop.
+
 ## Learning path
 
 Every file is commented for learning. A good reading order:
