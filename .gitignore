@@ -1,13 +1,1 @@
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.ruff_cache/
-.env
-/data/
-*.db
-*.db-shm
-*.db-wal
 .DS_Store
-# Personal profile (health data) stays local
-profile.toml
