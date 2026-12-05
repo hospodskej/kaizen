@@ -1,0 +1,85 @@
+// Command kaizen-backend is the backend server's entry point.
+//
+// Every Go program starts in package main, function main(). By convention entry points
+// live under cmd/<name>/ and stay tiny: read config, wire the pieces together, run.
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/hospodskej/kaizen/backend/internal/config"
+	"github.com/hospodskej/kaizen/backend/internal/httpapi"
+	"github.com/hospodskej/kaizen/backend/internal/mlclient"
+	"github.com/hospodskej/kaizen/backend/internal/version"
+)
+
+func main() {
+	// slog is Go's structured logger: key/value pairs instead of free text.
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	if err := run(logger); err != nil {
+		logger.Error("backend stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+// run holds the real startup logic. Keeping main() tiny and returning errors from run()
+// makes the flow easy to read and to test.
+func run(logger *slog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	handler := httpapi.NewHandler(httpapi.Deps{
+		Version: version.Version,
+		ML:      mlclient.New(cfg.MLURL),
+		WebDir:  cfg.WebDir,
+	})
+
+	srv := &http.Server{
+		Addr:    cfg.Addr,
+		Handler: handler,
+		// Timeouts protect against slow or stuck clients holding connections forever.
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	// ctx is cancelled when the process receives Ctrl+C (SIGINT) or SIGTERM (what Docker
+	// sends on "docker stop"). That lets us shut down gracefully.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// A *goroutine* (go func...) runs concurrently with the rest of the program. The
+	// server blocks while serving, so it runs in its own goroutine; errors come back over
+	// a *channel* (chan), Go's built-in way for goroutines to communicate.
+	serverErr := make(chan error, 1)
+	go func() {
+		logger.Info("backend listening", "addr", cfg.Addr, "version", version.Version,
+			"ml_url", cfg.MLURL, "web_dir", cfg.WebDir)
+		serverErr <- srv.ListenAndServe()
+	}()
+
+	// select waits for whichever happens first: the server failing, or a stop signal.
+	select {
+	case err := <-serverErr:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+	case <-ctx.Done():
+		logger.Info("shutting down")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx) // stop accepting, let in-flight requests finish
+}

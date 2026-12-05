@@ -1,3 +1,16 @@
+# Dependencies and build output (each tool recreates these)
 node_modules/
-dist/
+web/dist/
+backend/bin/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+firmware/.pio/
+firmware/.vscode/
+
+# Local secrets and settings: never commit
+.env
+*.local
+
 .DS_Store

@@ -1,0 +1,68 @@
+# Makefile: shortcuts for common tasks across all parts of the project.
+# Run `make` or `make help` to list them. Each part also works on its own with its own
+# tools (npm, go, uv, pio): the Makefile just saves typing.
+
+PIO ?= pio
+
+.PHONY: help setup api dev-web dev-backend dev-ml check check-web check-backend check-ml \
+        check-firmware build fw-build fw-flash fw-monitor up down
+
+help: ## List the available commands
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
+		awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-15s %s\n", $$1, $$2}'
+
+setup: ## Install dependencies for web, backend and ml
+	cd web && npm ci
+	cd backend && go mod download
+	cd ml && uv sync
+
+api: ## Regenerate web types from the API contract (api/http/backend.yaml)
+	cd web && npm run gen:api
+
+# --- Run in development: one terminal each -------------------------------------------------
+dev-web: ## Web app with live reload on http://localhost:5173
+	cd web && npm run dev
+
+dev-backend: ## Go backend on http://127.0.0.1:8080
+	cd backend && go run ./cmd/kaizen-backend
+
+dev-ml: ## Python ML service on http://127.0.0.1:8001
+	cd ml && uv run kaizen-ml
+
+# --- Quality checks: run before every commit -----------------------------------------------
+check: check-web check-backend check-ml check-firmware ## Run every check and test
+
+check-web: ## Type-check and test the web app
+	cd web && npm run check && npm test
+
+check-backend: ## Format-check, vet and test the Go backend
+	@cd backend && unformatted="$$(gofmt -l .)" && \
+		if [ -n "$$unformatted" ]; then echo "Not gofmt-formatted: $$unformatted"; exit 1; fi
+	cd backend && go vet ./... && go test ./...
+
+check-ml: ## Lint and test the Python ML service
+	cd ml && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+
+check-firmware: ## Run firmware unit tests on this computer (needs PlatformIO)
+	cd firmware && $(PIO) test -e native
+
+# --- Builds --------------------------------------------------------------------------------
+build: ## Build the web app and the backend binary
+	cd web && npm run build
+	cd backend && go build -o bin/kaizen-backend ./cmd/kaizen-backend
+
+fw-build: ## Build the ESP32 firmware
+	cd firmware && $(PIO) run -e esp32dev
+
+fw-flash: ## Build and flash the ESP32 over USB
+	cd firmware && $(PIO) run -e esp32dev -t upload
+
+fw-monitor: ## Watch the ESP32's serial output
+	cd firmware && $(PIO) device monitor
+
+# --- Everything in Docker ------------------------------------------------------------------
+up: ## Start backend + ml + mqtt in Docker
+	docker compose -f deploy/compose.yaml up -d --build
+
+down: ## Stop the Docker stack
+	docker compose -f deploy/compose.yaml down

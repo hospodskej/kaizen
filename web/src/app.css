@@ -1,0 +1,14 @@
+/* app.css: global styles for the whole page. Component styles live inside each .svelte
+   file and only apply to that component. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden; /* the canvas fills the screen; no scrollbars */
+}
+
+body {
+  /* A soft dark-blue glow in the middle, fading to near-black at the edges. */
+  background: radial-gradient(ellipse at 50% 45%, #0a1520 0%, #04070b 70%);
+}

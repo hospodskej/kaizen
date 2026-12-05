@@ -1,0 +1,7 @@
+{
+  "name": "kaizen_core",
+  "version": "0.1.0",
+  "description": "Portable firmware logic (no Arduino or ESP32 code), unit-tested on the host.",
+  "frameworks": "*",
+  "platforms": "*"
+}
