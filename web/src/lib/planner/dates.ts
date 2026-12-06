@@ -89,3 +89,12 @@ export function dayHeading(iso: string, today: string): string {
   if (iso === addDays(today, 1)) return `Tomorrow · ${name}`;
   return name;
 }
+
+/** How long ago a moment was, the way people say it: "just now", "3 min ago", "2 h ago". */
+export function ago(isoDateTime: string, now = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(isoDateTime).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
+  return `${Math.floor(minutes / (24 * 60))} days ago`;
+}

@@ -111,8 +111,77 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a calendar event. */
+        /** Remove a calendar event (and its copy in Google Calendar, when synced). */
         delete: operations["deleteEvent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is Google Calendar set up and connected, and how did the last sync go? */
+        get: operations["getGoogleStatus"];
+        put?: never;
+        post?: never;
+        /** Disconnect Google Calendar. Access is revoked at Google; events that came from Google are removed, Kaizen's own stay. */
+        delete: operations["disconnectGoogle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/google/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start connecting Google Calendar. Open this in the browser (a link, not fetch). */
+        get: operations["connectGoogle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where Google sends the browser back after consent. Register this URL in Google Cloud Console. */
+        get: operations["googleCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/google/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync with Google Calendar now (it also syncs every 5 minutes by itself). */
+        post: operations["syncGoogle"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -165,6 +234,10 @@ export interface components {
              * @example 18:30
              */
             time?: string;
+            /** @description Set when the event is synced with Google Calendar. */
+            readonly googleId?: string;
+            /** @description True for events created in Google Calendar rather than in Kaizen. */
+            readonly fromGoogle?: boolean;
         };
         NewEvent: {
             title: string;
@@ -174,6 +247,19 @@ export interface components {
         };
         EventList: {
             events: components["schemas"]["Event"][];
+        };
+        GoogleStatus: {
+            /** @description A Google client id and secret are set (see docs/google-calendar.md). */
+            configured: boolean;
+            /** @description Kaizen holds access to your Google Calendar. */
+            connected: boolean;
+            /**
+             * Format: date-time
+             * @description When the last successful sync finished.
+             */
+            lastSync?: string;
+            /** @description The last sync problem, if any (it retries by itself). */
+            error?: string;
         };
         CommandRequest: {
             /**
@@ -245,6 +331,15 @@ export interface components {
         };
         /** @description The planner already holds the maximum number of items of this kind. */
         LimitReached: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Google Calendar couldn't be reached or refused; nothing was changed. */
+        GoogleUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -500,6 +595,115 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+            502: components["responses"]["GoogleUnavailable"];
+        };
+    };
+    getGoogleStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection's state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStatus"];
+                };
+            };
+        };
+    };
+    disconnectGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    connectGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Off to Google's consent page; or back to the app with ?google=not-set-up when no client id and secret are configured. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    googleCallback: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back to the app with ?google=connected, ?google=denied or ?google=failed. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    syncGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Synced; the connection's state afterwards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStatus"];
+                };
+            };
+            /** @description Google Calendar isn't connected. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: components["responses"]["GoogleUnavailable"];
         };
     };
 }

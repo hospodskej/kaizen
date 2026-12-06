@@ -1,17 +1,40 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 
+	"github.com/hospodskej/kaizen/backend/internal/google"
 	"github.com/hospodskej/kaizen/backend/internal/planner"
 )
+
+// EventBook is what the calendar routes need. calsync.Service provides it with Google
+// sync on top; localEvents (below) provides it from the planner alone.
+type EventBook interface {
+	Events() []planner.Event
+	AddEvent(ctx context.Context, in planner.NewEvent) (planner.Event, error)
+	DeleteEvent(ctx context.Context, id string) error
+}
+
+// localEvents adapts a planner.Store to EventBook, for running without Google sync.
+// *Embedding* (a field with only a type, no name) gives localEvents all of Store's
+// methods; the two below are added on top, with the context EventBook asks for.
+type localEvents struct{ *planner.Store }
+
+func (l localEvents) AddEvent(_ context.Context, in planner.NewEvent) (planner.Event, error) {
+	return l.Store.AddEvent(in)
+}
+
+func (l localEvents) DeleteEvent(_ context.Context, id string) error {
+	return l.Store.DeleteEvent(id)
+}
 
 // registerPlanner adds the planner's routes (see /tasks and /events in
 // api/http/backend.yaml). "{id}" in a pattern is a *wildcard*: it matches one path segment,
 // and the handler reads it with r.PathValue("id").
-func registerPlanner(mux *http.ServeMux, store *planner.Store) {
+func registerPlanner(mux *http.ServeMux, store *planner.Store, events EventBook) {
 	mux.HandleFunc("GET /api/v1/tasks", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"tasks": store.Tasks()})
 	})
@@ -53,7 +76,7 @@ func registerPlanner(mux *http.ServeMux, store *planner.Store) {
 	})
 
 	mux.HandleFunc("GET /api/v1/events", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"events": store.Events()})
+		writeJSON(w, http.StatusOK, map[string]any{"events": events.Events()})
 	})
 
 	mux.HandleFunc("POST /api/v1/events", func(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +84,7 @@ func registerPlanner(mux *http.ServeMux, store *planner.Store) {
 		if !decodeJSON(w, r, &in) {
 			return
 		}
-		event, err := store.AddEvent(in)
+		event, err := events.AddEvent(r.Context(), in)
 		if err != nil {
 			writePlannerError(w, err)
 			return
@@ -71,7 +94,7 @@ func registerPlanner(mux *http.ServeMux, store *planner.Store) {
 
 	mux.HandleFunc("DELETE /api/v1/events/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if id, ok := itemID(w, r); ok {
-			deleted(w, store.DeleteEvent(id))
+			deleted(w, events.DeleteEvent(r.Context(), id))
 		}
 	})
 }
@@ -114,6 +137,9 @@ func writePlannerError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, planner.ErrLimit):
 		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, google.ErrUnavailable):
+		// 502 Bad Gateway: a service behind us (Google) failed, not this request.
+		writeError(w, http.StatusBadGateway, "Google Calendar couldn't be reached, so nothing was changed: try again")
 	default:
 		slog.Error("planner", "error", err)
 		writeError(w, http.StatusInternalServerError, "could not save the planner")

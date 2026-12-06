@@ -51,6 +51,18 @@ type Event struct {
 	Title string `json:"title"`
 	Date  string `json:"date"`           // YYYY-MM-DD
 	Time  string `json:"time,omitempty"` // HH:MM (24 h), or "" for all day
+	// GoogleID links the event to its copy in Google Calendar ("" = not synced, yet or
+	// ever). FromGoogle marks events that were made in Google rather than in Kaizen.
+	GoogleID   string `json:"googleId,omitempty"`
+	FromGoogle bool   `json:"fromGoogle,omitempty"`
+}
+
+// RemoteEvent is an event as another calendar (Google) has it, for MergeRemote.
+type RemoteEvent struct {
+	ID    string // the other calendar's id for it
+	Title string
+	Date  string
+	Time  string
 }
 
 // NewEvent is what a client sends to create an event.

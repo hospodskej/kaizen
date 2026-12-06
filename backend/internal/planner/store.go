@@ -13,6 +13,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/hospodskej/kaizen/backend/internal/atomicfile"
 )
 
 // fileName is the data file inside the data directory.
@@ -209,39 +211,142 @@ func (s *Store) DeleteEvent(id string) error {
 	return nil
 }
 
-// save writes the data to disk *atomically*: into a temporary file first, then renamed
-// over the real one. A rename is all-or-nothing, so a crash or full disk mid-write leaves
-// the previous file intact instead of a half-written one. Callers hold s.mu.
+// Event returns one event by id.
+func (s *Store) Event(id string) (Event, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.data.Events, func(e Event) bool { return e.ID == id })
+	if i < 0 {
+		return Event{}, false
+	}
+	return s.data.Events[i], true
+}
+
+// Unlinked returns the events not yet in Google Calendar, to send there.
+func (s *Store) Unlinked() []Event {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Event
+	for _, e := range s.data.Events {
+		if e.GoogleID == "" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// Link records that event `id` now also exists in Google Calendar as `googleID`.
+func (s *Store) Link(id, googleID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.data.Events, func(e Event) bool { return e.ID == id })
+	if i < 0 {
+		return ErrNotFound // deleted in the meantime
+	}
+	events := slices.Clone(s.data.Events)
+	events[i].GoogleID = googleID
+	if err := s.save(s.data.Tasks, events); err != nil {
+		return err
+	}
+	s.data.Events = events
+	return nil
+}
+
+// MergeRemote brings the planner in line with what Google Calendar holds between the
+// dates from and to (inclusive), which is exactly what `remote` lists:
+//   - linked events: updated from Google, or removed if Google no longer has them;
+//   - unlinked events (not sent yet) that match a Google event exactly (same title,
+//     date and time) get linked to it instead of being sent again, which prevents
+//     duplicates after reconnecting;
+//   - Google events Kaizen doesn't have yet are added.
+//
+// Events outside the window, and unlinked ones, are never removed.
+func (s *Store) MergeRemote(from, to string, remote []RemoteEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	byID := make(map[string]RemoteEvent, len(remote))
+	for _, r := range remote {
+		byID[r.ID] = r
+	}
+	claimed := map[string]bool{} // Google ids already matched to a Kaizen event
+	inWindow := func(date string) bool { return date >= from && date <= to }
+
+	events := make([]Event, 0, len(s.data.Events)+len(remote))
+	for _, e := range s.data.Events {
+		if e.GoogleID != "" {
+			r, ok := byID[e.GoogleID]
+			switch {
+			case ok:
+				e.Title, e.Date, e.Time = r.Title, r.Date, r.Time
+				claimed[r.ID] = true
+			case inWindow(e.Date):
+				continue // deleted in Google: drop it here too
+			}
+		}
+		events = append(events, e)
+	}
+	// Link unsent events to identical Google events (a second pass, so linked events
+	// above claim theirs first).
+	for i, e := range events {
+		if e.GoogleID != "" {
+			continue
+		}
+		for _, r := range remote {
+			if !claimed[r.ID] && r.Title == e.Title && r.Date == e.Date && r.Time == e.Time {
+				events[i].GoogleID = r.ID
+				claimed[r.ID] = true
+				break
+			}
+		}
+	}
+	for _, r := range remote {
+		if claimed[r.ID] || len(events) >= s.limit {
+			continue
+		}
+		events = append(events, Event{
+			ID: newID(), Title: r.Title, Date: r.Date, Time: r.Time,
+			GoogleID: r.ID, FromGoogle: true,
+		})
+	}
+	if err := s.save(s.data.Tasks, events); err != nil {
+		return err
+	}
+	s.data.Events = events
+	return nil
+}
+
+// ForgetGoogle is for disconnecting: events that came from Google are removed (they're
+// Google's), and events made in Kaizen stay, unlinked.
+func (s *Store) ForgetGoogle() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var events []Event
+	for _, e := range s.data.Events {
+		if e.FromGoogle {
+			continue
+		}
+		e.GoogleID = ""
+		events = append(events, e)
+	}
+	if events == nil {
+		events = []Event{} // keep "events": [] in the file and the API, never null
+	}
+	if err := s.save(s.data.Tasks, events); err != nil {
+		return err
+	}
+	s.data.Events = events
+	return nil
+}
+
+// save writes the data to disk, never leaving a half-written file (see atomicfile).
+// Callers hold s.mu.
 func (s *Store) save(tasks []Task, events []Event) error {
 	raw, err := json.MarshalIndent(fileData{Version: 1, Tasks: tasks, Events: events}, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".planner-*.json") // created with mode 0600
-	if err != nil {
-		return fmt.Errorf("saving planner: %w", err)
-	}
-	// If anything below fails, don't leave the temporary file behind. (After a successful
-	// rename it no longer exists, and Remove just returns an error we ignore.)
-	defer os.Remove(tmp.Name())
-
-	if _, err := tmp.Write(raw); err != nil {
-		tmp.Close()
-		return fmt.Errorf("saving planner: %w", err)
-	}
-	// Sync asks the operating system to put the bytes on the disk itself, not just in a
-	// memory cache, before we rename.
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return fmt.Errorf("saving planner: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("saving planner: %w", err)
-	}
-	if err := os.Rename(tmp.Name(), s.path); err != nil {
-		return fmt.Errorf("saving planner: %w", err)
-	}
-	return nil
+	return atomicfile.Write(s.path, raw)
 }
 
 // newID returns 16 random hex characters, e.g. "3f2a9c1e5b7d4a60". crypto/rand gives

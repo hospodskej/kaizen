@@ -15,7 +15,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hospodskej/kaizen/backend/internal/calsync"
 	"github.com/hospodskej/kaizen/backend/internal/config"
+	"github.com/hospodskej/kaizen/backend/internal/google"
 	"github.com/hospodskej/kaizen/backend/internal/healthcheck"
 	"github.com/hospodskej/kaizen/backend/internal/httpapi"
 	"github.com/hospodskej/kaizen/backend/internal/mlclient"
@@ -62,11 +64,26 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	// Google Calendar: the connection (it loads a saved sign-in, if any) and the sync
+	// service on top of the planner. Without a client id and secret it simply stays
+	// "not set up" and the planner works locally.
+	googleConn, err := google.NewConnection(google.Config{
+		ClientID:     cfg.GoogleClientID,
+		ClientSecret: cfg.GoogleClientSecret,
+		RedirectURL:  cfg.GoogleRedirectURL,
+	}, cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	calendar := calsync.New(store, googleConn)
+
 	handler := httpapi.NewHandler(httpapi.Deps{
-		Version: version.Version,
-		ML:      mlclient.New(cfg.MLURL),
-		WebDir:  cfg.WebDir,
-		Planner: store,
+		Version:  version.Version,
+		ML:       mlclient.New(cfg.MLURL),
+		WebDir:   cfg.WebDir,
+		Planner:  store,
+		Calendar: calendar,
+		Google:   googleConn,
 	})
 
 	srv := &http.Server{
@@ -86,6 +103,10 @@ func run(logger *slog.Logger) error {
 	// sends on "docker stop"). That lets us shut down gracefully.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Sync with Google Calendar every few minutes, in the background, until shutdown
+	// cancels ctx. (It does nothing while Google isn't connected.)
+	go calendar.Run(ctx)
 
 	// A *goroutine* (go func...) runs concurrently with the rest of the program. The
 	// server blocks while serving, so it runs in its own goroutine; errors come back over

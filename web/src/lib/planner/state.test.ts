@@ -1,12 +1,13 @@
 // state.test.ts: tests for the planner's shared state, with a fake backend.
 import { describe, expect, it } from "vitest";
-import { ApiError, type PlannerEvent, type Task } from "../api/client";
+import { ApiError, type GoogleStatus, type PlannerEvent, type Task } from "../api/client";
 import { PlannerState, type PlannerApi } from "./state.svelte";
 
 /** A fake backend that keeps tasks and events in memory, like the real one would. */
 function fakeBackend(): PlannerApi {
   let tasks: Task[] = [];
   let events: PlannerEvent[] = [];
+  let google: GoogleStatus = { configured: true, connected: true };
   let next = 0;
   const id = () => String(next++).padStart(16, "0");
   return {
@@ -32,6 +33,17 @@ function fakeBackend(): PlannerApi {
     },
     deleteEvent: async (eventId) => {
       events = events.filter((e) => e.id !== eventId);
+    },
+    getGoogleStatus: async () => google,
+    syncGoogle: async () => {
+      // Pretend Google had one event to bring in.
+      events = [...events, { id: id(), title: "From Google", date: "2026-12-24", googleId: "g1", fromGoogle: true }];
+      google = { ...google, lastSync: "2026-12-06T12:00:00Z" };
+      return google;
+    },
+    disconnectGoogle: async () => {
+      events = events.filter((e) => !e.fromGoogle);
+      google = { configured: true, connected: false };
     },
   };
 }
@@ -84,5 +96,19 @@ describe("PlannerState", () => {
     expect(state.month).toMatchObject({ year: 2027, month0: 0 });
     state.shiftMonth(-2);
     expect(state.month).toMatchObject({ year: 2026, month0: 10 });
+  });
+
+  it("syncs and disconnects Google Calendar", async () => {
+    const state = new PlannerState(fakeBackend());
+    await state.load();
+    expect(state.google?.connected).toBe(true);
+
+    await state.syncGoogle();
+    expect(state.events.map((e) => e.title)).toEqual(["From Google"]);
+    expect(state.google?.lastSync).toBeTruthy();
+
+    await state.disconnectGoogle();
+    expect(state.google?.connected).toBe(false);
+    expect(state.events).toEqual([]); // Google's events leave with it
   });
 });

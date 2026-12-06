@@ -57,6 +57,7 @@ best suited to its job. They talk only through written contracts in `api/`.
 |---|---|---|
 | web → backend | HTTP + JSON, REST-style under `/api/v1` | Universal, easy to debug with a browser or `curl`. Later: Server-Sent Events or WebSocket for live updates. |
 | backend → ml | HTTP + JSON | Simplest thing that works and easy to learn. Switch to gRPC only if calls become frequent or need streaming. |
+| backend → Google Calendar | HTTPS + JSON, OAuth 2.0 | Two-way calendar sync, from the backend only (the browser never holds Google's key). See [google-calendar.md](google-calendar.md). |
 | firmware → backend | MQTT through Mosquitto | Built for small devices on flaky Wi-Fi: tiny overhead, devices just publish, the broker buffers and fans out. |
 
 ## Ports (development)

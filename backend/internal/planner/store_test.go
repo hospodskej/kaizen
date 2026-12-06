@@ -168,3 +168,81 @@ func TestLimit(t *testing.T) {
 		t.Errorf("third task: %v, want ErrLimit", err)
 	}
 }
+
+// titles lists events as "title@date[ time][ g=googleID][ from google]" for easy comparing.
+func titles(events []Event) string {
+	var parts []string
+	for _, e := range events {
+		p := e.Title + "@" + e.Date
+		if e.Time != "" {
+			p += " " + e.Time
+		}
+		if e.GoogleID != "" {
+			p += " g=" + e.GoogleID
+		}
+		if e.FromGoogle {
+			p += " from google"
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, " | ")
+}
+
+func TestMergeRemote(t *testing.T) {
+	s, _ := open(t)
+	add := func(title, date string) Event {
+		e, err := s.AddEvent(NewEvent{Title: title, Date: date})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	linked := add("Dentist", "2026-12-10")
+	_ = s.Link(linked.ID, "g-dentist")
+	gone := add("Cancelled in Google", "2026-12-11")
+	_ = s.Link(gone.ID, "g-gone")
+	old := add("Long ago", "2025-01-01") // linked, but outside the window
+	_ = s.Link(old.ID, "g-old")
+	add("Not sent yet", "2026-12-12")
+	add("Same as in Google", "2026-12-13")
+
+	err := s.MergeRemote("2026-11-01", "2027-12-31", []RemoteEvent{
+		{ID: "g-dentist", Title: "Dentist (moved)", Date: "2026-12-15", Time: "09:00"},
+		{ID: "g-twin", Title: "Same as in Google", Date: "2026-12-13"},
+		{ID: "g-new", Title: "Made in Google", Date: "2026-12-20"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Events() sorts by date, then time.
+	want := "Long ago@2025-01-01 g=g-old" + // outside the window: untouched
+		" | Not sent yet@2026-12-12" + // unsent: kept, still unlinked
+		" | Same as in Google@2026-12-13 g=g-twin" + // linked instead of sent twice
+		" | Dentist (moved)@2026-12-15 09:00 g=g-dentist" + // updated from Google
+		" | Made in Google@2026-12-20 g=g-new from google" // added
+	if got := titles(s.Events()); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if strings.Contains(titles(s.Events()), "Cancelled in Google") {
+		t.Error("an event deleted in Google is still here")
+	}
+	if len(s.Unlinked()) != 1 {
+		t.Errorf("unlinked: %s, want only the unsent one", titles(s.Unlinked()))
+	}
+}
+
+func TestForgetGoogle(t *testing.T) {
+	s, _ := open(t)
+	mine, _ := s.AddEvent(NewEvent{Title: "Made in Kaizen", Date: "2026-12-10"})
+	_ = s.Link(mine.ID, "g-mine")
+	_ = s.MergeRemote("2026-12-01", "2026-12-31", []RemoteEvent{
+		{ID: "g-mine", Title: "Made in Kaizen", Date: "2026-12-10"},
+		{ID: "g-theirs", Title: "Made in Google", Date: "2026-12-11"},
+	})
+	if err := s.ForgetGoogle(); err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(s.Events()); got != "Made in Kaizen@2026-12-10" {
+		t.Errorf("after disconnecting: %s, want only Kaizen's own event, unlinked", got)
+	}
+}

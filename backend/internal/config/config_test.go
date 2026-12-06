@@ -30,3 +30,20 @@ func TestLoadRejectsRelativeMLURL(t *testing.T) {
 		t.Fatal("expected an error for a URL without a scheme")
 	}
 }
+
+func TestGoogleSettingsMustComeInPairs(t *testing.T) {
+	t.Setenv("KAIZEN_GOOGLE_CLIENT_ID", "id-only")
+	t.Setenv("KAIZEN_GOOGLE_CLIENT_SECRET", "")
+	if _, err := Load(); err == nil {
+		t.Error("a client id without a secret was accepted")
+	}
+	t.Setenv("KAIZEN_GOOGLE_CLIENT_SECRET", "secret")
+	cfg, err := Load()
+	if err != nil || cfg.GoogleRedirectURL != "http://127.0.0.1:8080/api/v1/google/callback" {
+		t.Errorf("%+v, %v", cfg, err)
+	}
+	t.Setenv("KAIZEN_GOOGLE_REDIRECT_URL", "/api/v1/google/callback")
+	if _, err := Load(); err == nil {
+		t.Error("a relative redirect URL was accepted")
+	}
+}

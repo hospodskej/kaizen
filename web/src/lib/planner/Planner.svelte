@@ -29,7 +29,13 @@
   }
 
   onMount(() => {
-    void planner.load(); // `void`: start it, deliberately not waiting for it here
+    let timer = 0;
+    // `void`: start loading, deliberately not waiting for it here. Right after connecting
+    // Google Calendar its first sync is still running: look again a few seconds later.
+    void planner.load().then(() => {
+      if (planner.google?.connected && !planner.google.lastSync) timer = window.setTimeout(refresh, 4000);
+    });
+    return () => window.clearTimeout(timer);
   });
 </script>
 

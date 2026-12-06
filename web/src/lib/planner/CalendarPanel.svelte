@@ -3,8 +3,9 @@
   due get a dot, and clicking a day shows it in the agenda panel.
 -->
 <script lang="ts">
+  import { GOOGLE_CONNECT_URL } from "../api/client";
   import Panel from "../segments/Panel.svelte";
-  import { monthGrid, monthLabel } from "./dates";
+  import { ago, monthGrid, monthLabel } from "./dates";
   import { busyDays } from "./planner";
   import type { PlannerState } from "./state.svelte";
 
@@ -21,6 +22,23 @@
   const busy = $derived(busyDays(planner.tasks, planner.events));
   // The month as "YYYY-MM", to tell this month's days from the neighbours' greyed ones.
   const monthPrefix = $derived(`${planner.month.year}-${String(planner.month.month0 + 1).padStart(2, "0")}`);
+
+  let syncing = $state(false);
+
+  async function sync(): Promise<void> {
+    syncing = true;
+    await planner.syncGoogle();
+    syncing = false;
+  }
+
+  function disconnect(): void {
+    // confirm() shows the browser's own yes/no dialog and returns true for "OK".
+    const sure = window.confirm(
+      "Disconnect Google Calendar?\n\nEvents from Google leave Kaizen (they stay in Google). " +
+        "Events you made in Kaizen stay in both.",
+    );
+    if (sure) void planner.disconnectGoogle();
+  }
 </script>
 
 <Panel title={monthLabel(planner.month.year, planner.month.month0)} {origin} {delay} area="calendar">
@@ -55,6 +73,28 @@
       </div>
     {/each}
   </div>
+
+  <!-- Google Calendar: what state it's in, and what you can do about it. -->
+  {#if planner.google}
+    <footer class="google">
+      {#if !planner.google.configured}
+        <span class="pl-muted">Google Calendar: not set up (docs/google-calendar.md)</span>
+      {:else if !planner.google.connected}
+        <!-- A real link, not a button: connecting leaves the page for Google's. -->
+        <a class="pl-button connect" href={GOOGLE_CONNECT_URL}>Connect Google Calendar</a>
+      {:else}
+        <span class="state" class:problem={planner.google.error}>
+          <span class="led" aria-hidden="true"></span>
+          Google · {planner.google.lastSync ? `synced ${ago(planner.google.lastSync)}` : "syncing…"}
+        </span>
+        <span class="actions">
+          <button class="pl-button" onclick={sync} disabled={syncing}>{syncing ? "…" : "sync"}</button>
+          <button class="pl-button" onclick={disconnect}>disconnect</button>
+        </span>
+      {/if}
+    </footer>
+    {#if planner.google.error}<p class="pl-error">Google: {planner.google.error}</p>{/if}
+  {/if}
 </Panel>
 
 <style>
@@ -104,6 +144,43 @@
   .selected {
     background: rgba(var(--kaizen-glow), 0.22);
     color: rgb(var(--kaizen-hot));
+  }
+
+  .google {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(var(--kaizen-edge), 0.15);
+    font-size: 13px;
+  }
+
+  .connect {
+    text-decoration: none;
+  }
+
+  .actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  /* A small "status light": glowing when connected, red when the last sync failed. */
+  .led {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: rgb(var(--kaizen-glow));
+    box-shadow: 0 0 6px rgba(var(--kaizen-glow), 0.9);
+  }
+
+  .problem .led {
+    background: rgb(var(--kaizen-error));
+    box-shadow: 0 0 6px rgba(var(--kaizen-error), 0.9);
   }
 
   .dot {

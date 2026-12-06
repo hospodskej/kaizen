@@ -39,7 +39,10 @@
     {#each day.events as event (event.id)}
       <li class="pl-row">
         <span class="when">{event.time ?? "all day"}</span>
-        <span class="what">{event.title}</span>
+        <span class="what">
+          {event.title}
+          {#if event.googleId}<span class="g" title="In Google Calendar" aria-label="in Google Calendar">G</span>{/if}
+        </span>
         <button class="pl-icon" aria-label={`Delete "${event.title}"`} onclick={() => planner.deleteEvent(event)}>×</button>
       </li>
     {/each}
@@ -78,5 +81,15 @@
 
   .add {
     margin: 10px 0 0;
+  }
+
+  /* A small badge on events that are also in Google Calendar. */
+  .g {
+    margin-left: 6px;
+    padding: 0 4px;
+    border: 1px solid rgba(var(--kaizen-edge), 0.35);
+    font-size: 10px;
+    color: rgba(var(--kaizen-edge), 0.8);
+    vertical-align: 1px;
   }
 </style>

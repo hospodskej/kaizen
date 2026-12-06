@@ -53,6 +53,14 @@
     lines = [...lines, ...added].slice(-MAX_LINES);
   }
 
+  /**
+   * Show a message without a command being typed, e.g. the result of connecting Google
+   * Calendar. Exported, so the page can call it through bind:this.
+   */
+  export function announce(kind: "output" | "error", text: string): void {
+    show(kind, [text]);
+  }
+
   // Commands run one after another, in the order typed, even if one has to wait for the
   // backend. `queue` is a Promise for "everything submitted so far has finished"; each new
   // command is chained onto it with .then().

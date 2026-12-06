@@ -154,13 +154,69 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ItemID"
     delete:
-      summary: Remove a calendar event.
+      summary: Remove a calendar event (and its copy in Google Calendar, when synced).
       operationId: deleteEvent
       responses:
         "204":
           description: The event was removed.
         "404":
           $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/GoogleUnavailable"
+  /google:
+    get:
+      summary: Is Google Calendar set up and connected, and how did the last sync go?
+      operationId: getGoogleStatus
+      responses:
+        "200":
+          description: The connection's state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleStatus"
+    delete:
+      summary: Disconnect Google Calendar. Access is revoked at Google; events that came from Google are removed, Kaizen's own stay.
+      operationId: disconnectGoogle
+      responses:
+        "204":
+          description: Disconnected.
+  /google/connect:
+    get:
+      summary: Start connecting Google Calendar. Open this in the browser (a link, not fetch).
+      operationId: connectGoogle
+      responses:
+        "302":
+          description: Off to Google's consent page; or back to the app with ?google=not-set-up when no client id and secret are configured.
+  /google/callback:
+    get:
+      summary: Where Google sends the browser back after consent. Register this URL in Google Cloud Console.
+      operationId: googleCallback
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "302":
+          description: Back to the app with ?google=connected, ?google=denied or ?google=failed.
+  /google/sync:
+    post:
+      summary: Sync with Google Calendar now (it also syncs every 5 minutes by itself).
+      operationId: syncGoogle
+      responses:
+        "200":
+          description: Synced; the connection's state afterwards.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleStatus"
+        "409":
+          description: Google Calendar isn't connected.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/GoogleUnavailable"
 components:
   parameters:
     ItemID:
@@ -186,6 +242,12 @@ components:
             $ref: "#/components/schemas/Error"
     LimitReached:
       description: The planner already holds the maximum number of items of this kind.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    GoogleUnavailable:
+      description: Google Calendar couldn't be reached or refused; nothing was changed.
       content:
         application/json:
           schema:
@@ -267,6 +329,14 @@ components:
           pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
           description: Optional start time, 24-hour HH:MM.
           example: "18:30"
+        googleId:
+          type: string
+          readOnly: true
+          description: Set when the event is synced with Google Calendar.
+        fromGoogle:
+          type: boolean
+          readOnly: true
+          description: True for events created in Google Calendar rather than in Kaizen.
     NewEvent:
       type: object
       required: [title, date]
@@ -290,6 +360,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Event"
+    GoogleStatus:
+      type: object
+      required: [configured, connected]
+      properties:
+        configured:
+          type: boolean
+          description: A Google client id and secret are set (see docs/google-calendar.md).
+        connected:
+          type: boolean
+          description: Kaizen holds access to your Google Calendar.
+        lastSync:
+          type: string
+          format: date-time
+          description: When the last successful sync finished.
+        error:
+          type: string
+          description: The last sync problem, if any (it retries by itself).
     CommandRequest:
       type: object
       required: [input]

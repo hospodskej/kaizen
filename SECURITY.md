@@ -15,6 +15,7 @@ reachable by anyone but you.
 | Vulnerable dependencies | A library or base image with a known security hole |
 | Leaked secrets | A password or API key committed to git |
 | Rogue devices | A device on the network publishing fake sensor data or commands over MQTT |
+| Stolen Google access | Someone using Kaizen's saved Google key, or tricking Kaizen into linking their account |
 
 ## Protections in place
 
@@ -41,6 +42,19 @@ reachable by anyone but you.
 - Personal data never enters git (`backend/data/` is ignored) or an image build
   (`.dockerignore`); in Docker it lives only in the `kaizen-data` volume.
 
+**Google Calendar** (`backend/internal/google/`, `docs/google-calendar.md`)
+- Kaizen asks only for `calendar.events` (events on your calendars), nothing else in your
+  Google account; if that box is unticked on Google's page, the grant is revoked, not kept.
+- Signing in uses OAuth 2.0 with PKCE (a stolen code is useless without Kaizen's
+  one-time secret) and a one-time `state` that must match both Kaizen's memory and an
+  HttpOnly cookie in your browser, so no other site or browser can complete a sign-in
+  or link a different account. Each sign-in expires after 10 minutes.
+- The saved key (`google-token.json`) is private (mode 600) in the data folder, never
+  logged or sent to the web app; disconnecting revokes it at Google and deletes it.
+- The client secret lives only in `deploy/.env` (git-ignored, kept out of images).
+- Everything read from Google is treated as untrusted input: sizes are capped, titles
+  cleaned, dates validated, and requests to Google time out.
+
 **Web app**
 - Svelte escapes all text it displays, so data can't turn into HTML. Never use `{@html}`
   with data that didn't come from this repository.
@@ -63,9 +77,9 @@ reachable by anyone but you.
 
 ## Known gaps (to close before Kaizen leaves localhost)
 
-1. **No login yet.** Anyone who can reach the backend can read and change your planner.
-   Until authentication exists, keep `KAIZEN_BIND=127.0.0.1` and reach it only through
-   Tailscale.
+1. **No login yet.** Anyone who can reach the backend can read and change your planner,
+   **and, once connected, your Google Calendar through it**. Until authentication exists,
+   keep `KAIZEN_BIND=127.0.0.1` and reach it only through Tailscale.
 2. **No HTTPS of its own.** Use `tailscale serve` (HTTPS within your private network)
    rather than plain HTTP across a network.
 3. **MQTT is anonymous.** Before any real device connects: per-device passwords, ACLs

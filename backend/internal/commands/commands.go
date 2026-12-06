@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hospodskej/kaizen/backend/internal/calsync"
 	"github.com/hospodskej/kaizen/backend/internal/planner"
 )
 
@@ -49,6 +50,13 @@ type TaskBook interface {
 	AddTask(planner.NewTask) (planner.Task, error)
 }
 
+// Syncer is what the google command needs from the Google Calendar sync
+// (calsync.Service has it).
+type Syncer interface {
+	Status() calsync.Status
+	Sync(ctx context.Context) error
+}
+
 // command is one entry in the registry: what `help` says about it, and what it does.
 // Lowercase = unexported: only this package can see it.
 type command struct {
@@ -64,19 +72,21 @@ type Runner struct {
 	version  string
 	ml       MLHealthChecker
 	tasks    TaskBook           // nil when there's no planner (some tests)
+	sync     Syncer             // nil when there's no calendar sync
 	commands map[string]command // a *map*: name → command, for quick lookup
 	names    []string           // registration order, so `help` lists them predictably
 }
 
 // NewRunner creates a Runner with every command registered. It returns a *pointer*
 // (*Runner): one shared Runner instead of copies of it.
-func NewRunner(version string, ml MLHealthChecker, tasks TaskBook) *Runner {
-	r := &Runner{version: version, ml: ml, tasks: tasks, commands: map[string]command{}}
+func NewRunner(version string, ml MLHealthChecker, tasks TaskBook, sync Syncer) *Runner {
+	r := &Runner{version: version, ml: ml, tasks: tasks, sync: sync, commands: map[string]command{}}
 	// r.help is a *method value*: the method bound to this particular r, usable like
 	// any other function.
 	r.add("help", "help", "list the commands", r.help)
 	r.add("status", "status", "check the backend and the services behind it", r.status)
 	r.add("todo", "todo [task]", "add a task to the planner, or list open tasks", r.todo)
+	r.add("google", "google [sync]", "Google Calendar's status, or sync it now", r.google)
 	return r
 }
 
@@ -178,4 +188,47 @@ func (r *Runner) openTasks() Reply {
 		lines = append(lines, line)
 	}
 	return Reply{Kind: Output, Lines: lines}
+}
+
+// google reports the Google Calendar connection, or with "sync" syncs it right away.
+func (r *Runner) google(ctx context.Context, args string) Reply {
+	if r.sync == nil || !r.sync.Status().Configured {
+		return Reply{Kind: Error, Lines: []string{"Google Calendar isn't set up yet: see docs/google-calendar.md"}}
+	}
+	if !r.sync.Status().Connected {
+		return Reply{Kind: Output, Lines: []string{"Google Calendar isn't connected. Type plans, then Connect in the calendar."}}
+	}
+	switch strings.ToLower(args) {
+	case "":
+	case "sync":
+		if err := r.sync.Sync(ctx); err != nil {
+			return Reply{Kind: Error, Lines: []string{"sync failed: Google Calendar couldn't be reached. Try again later."}}
+		}
+	default:
+		return Reply{Kind: Error, Lines: []string{`try "google" or "google sync"`}}
+	}
+
+	st := r.sync.Status()
+	line := "Google Calendar connected"
+	if st.LastSync != nil {
+		line += " · synced " + ago(time.Since(*st.LastSync))
+	}
+	if st.Error != "" {
+		return Reply{Kind: Error, Lines: []string{line, "problem: " + st.Error}}
+	}
+	return Reply{Kind: Output, Lines: []string{line}}
+}
+
+// ago describes a duration the way people say it: "just now", "3 min ago", "2 h ago".
+func ago(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%d min ago", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%d h ago", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%d days ago", int(d.Hours()/24))
+	}
 }

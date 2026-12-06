@@ -5,13 +5,22 @@
 // when they change. The panels stay simple: they display this state and call its methods.
 
 import * as api from "../api/client";
-import type { PlannerEvent, Task } from "../api/client";
+import type { GoogleStatus, PlannerEvent, Task } from "../api/client";
 import { parseISO, todayISO } from "./dates";
 
 /** The backend calls the planner needs. Tests pass fakes; the app passes the real ones. */
 export type PlannerApi = Pick<
   typeof api, // `typeof api` is the type of the whole client module...
-  "listTasks" | "createTask" | "updateTask" | "deleteTask" | "listEvents" | "createEvent" | "deleteEvent"
+  | "listTasks"
+  | "createTask"
+  | "updateTask"
+  | "deleteTask"
+  | "listEvents"
+  | "createEvent"
+  | "deleteEvent"
+  | "getGoogleStatus"
+  | "syncGoogle"
+  | "disconnectGoogle"
 >; // ...and Pick keeps just these functions from it.
 
 export class PlannerState {
@@ -25,15 +34,22 @@ export class PlannerState {
   /** The last problem talking to the backend, shown in the panels; null when fine. */
   error: string | null = $state(null);
   loaded = $state(false);
+  /** Google Calendar's connection state; null until loaded. */
+  google: GoogleStatus | null = $state(null);
 
   constructor(private readonly backend: PlannerApi = api) {}
 
   /** Fetch everything. Both requests run at the same time (Promise.all waits for both). */
   async load(): Promise<void> {
     await this.attempt(async () => {
-      const [tasks, events] = await Promise.all([this.backend.listTasks(), this.backend.listEvents()]);
+      const [tasks, events, google] = await Promise.all([
+        this.backend.listTasks(),
+        this.backend.listEvents(),
+        this.backend.getGoogleStatus(),
+      ]);
       this.tasks = tasks;
       this.events = events;
+      this.google = google;
       this.today = todayISO(); // the page may have stayed open past midnight
       this.loaded = true;
     });
@@ -73,6 +89,24 @@ export class PlannerState {
     await this.attempt(async () => {
       await this.backend.deleteEvent(event.id);
       this.events = this.events.filter((e) => e.id !== event.id);
+    });
+  }
+
+  /** Sync with Google Calendar now, then show the result. */
+  async syncGoogle(): Promise<void> {
+    await this.attempt(async () => {
+      this.google = await this.backend.syncGoogle();
+      this.events = await this.backend.listEvents();
+    });
+  }
+
+  /** Disconnect Google Calendar: its events leave Kaizen (they stay in Google). */
+  async disconnectGoogle(): Promise<void> {
+    await this.attempt(async () => {
+      await this.backend.disconnectGoogle();
+      const [google, events] = await Promise.all([this.backend.getGoogleStatus(), this.backend.listEvents()]);
+      this.google = google;
+      this.events = events;
     });
   }
 

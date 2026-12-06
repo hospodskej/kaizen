@@ -69,6 +69,7 @@ Type into the command line under the network (`help` lists everything):
 | `todo buy milk` | Adds a task without opening anything; `todo` alone lists open tasks |
 | `home` or `exit` (or Escape) | Closes the panels, back to the main page |
 | `status` | Checks the backend and the ML service |
+| `google` / `google sync` | Google Calendar's status / sync it now (setup: **[docs/google-calendar.md](docs/google-calendar.md)**) |
 
 The planner saves to `backend/data/planner.json` in development (git ignores it) and to
 the `kaizen-data` volume in Docker.
