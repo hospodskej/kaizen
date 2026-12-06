@@ -14,6 +14,7 @@ it's the skeleton: four parts wired together, plus a floating neural network on 
 | Contracts between them | OpenAPI, JSON Schema | [`api/`](api/README.md) |
 
 How it fits together, and why: **[docs/architecture.md](docs/architecture.md)**.
+Project rules and who writes which part: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ## Tools you need
 
