@@ -9,6 +9,7 @@ body {
 }
 
 body {
-  /* A soft dark-blue glow in the middle, fading to near-black at the edges. */
-  background: radial-gradient(ellipse at 50% 45%, #0a1520 0%, #04070b 70%);
+  /* One solid colour. A large, subtle gradient looks like stripes ("banding"): a dark
+     screen only has a few distinct shades to fade through, so each shows as a ring. */
+  background: #05080d;
 }

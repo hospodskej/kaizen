@@ -5,7 +5,7 @@
 // clear and repaint everything about 60 times per second.
 
 import type { Activity } from "./activity";
-import type { Frame, Network } from "./network";
+import type { Network } from "./network";
 
 const TAU = Math.PI * 2;
 
@@ -23,23 +23,14 @@ export function drawFrame(
   ctx: CanvasRenderingContext2D,
   network: Network,
   activity: Activity,
-  frame: Frame,
   size: { width: number; height: number }, // an inline object type
   t: number,
 ): void {
-  const { cx, cy, scale } = frame;
   ctx.clearRect(0, 0, size.width, size.height);
 
   // "lighter" blending adds colours together where shapes overlap, which makes glows
   // stack up brighter, like light does.
   ctx.globalCompositeOperation = "lighter";
-
-  // A faint glow where the network lives: a radial gradient from blue to transparent.
-  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, scale * 1.4);
-  halo.addColorStop(0, `rgba(${COLOR.glow},0.14)`);
-  halo.addColorStop(1, `rgba(${COLOR.glow},0)`);
-  ctx.fillStyle = halo;
-  ctx.fillRect(0, 0, size.width, size.height);
 
   // Links: straight lines, more opaque when closer to the viewer (gives depth).
   ctx.lineWidth = 0.8;

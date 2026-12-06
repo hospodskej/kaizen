@@ -61,8 +61,8 @@
     const view: View = { width: 0, height: 0, radius: 0 };
 
     function render(t: number): void {
-      const frame = project(network, t, view, turnSeconds);
-      drawFrame(ctx, network, activity, frame, view, t);
+      project(network, t, view, turnSeconds); // fills in each node's screen position
+      drawFrame(ctx, network, activity, view, t);
     }
 
     // Size the canvas to the window. On high-density ("retina") screens one CSS pixel is
