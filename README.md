@@ -15,13 +15,14 @@ it's the skeleton: four parts wired together, plus a floating neural network on 
 
 How it fits together, and why: **[docs/architecture.md](docs/architecture.md)**.
 Project rules and who writes which part: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+What's protected and what isn't yet: **[SECURITY.md](SECURITY.md)**.
 
 ## Tools you need
 
 | Tool | For | Install |
 |---|---|---|
 | Node.js 22.12+ | web | your package manager or [nvm](https://github.com/nvm-sh/nvm) |
-| Go 1.24+ | backend | https://go.dev/dl/ |
+| Go 1.27+ | backend | https://go.dev/dl/ |
 | uv | ml (manages Python 3.12 for you) | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | PlatformIO | firmware | `uv tool install platformio` |
 | make | shortcuts | `sudo apt install make` (Debian/Ubuntu) |

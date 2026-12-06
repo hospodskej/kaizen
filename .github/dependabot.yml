@@ -1,0 +1,35 @@
+# Dependabot: GitHub opens a pull request when a dependency has a newer version, most
+# importantly when that version fixes a vulnerability. CI then tests the update; merging
+# it is a human decision. One entry per package manager and folder.
+version: 2
+updates:
+  - package-ecosystem: npm # web app libraries (web/package.json + package-lock.json)
+    directory: /web
+    schedule: { interval: weekly }
+    groups:
+      # Batch routine updates into one pull request instead of one per package.
+      web:
+        patterns: ["*"]
+
+  - package-ecosystem: gomod # Go modules (none yet, but the toolchain is tracked too)
+    directory: /backend
+    schedule: { interval: weekly }
+
+  - package-ecosystem: uv # Python libraries (ml/pyproject.toml + uv.lock)
+    directory: /ml
+    schedule: { interval: weekly }
+    groups:
+      ml:
+        patterns: ["*"]
+
+  - package-ecosystem: docker # base images in the Dockerfiles
+    directories: [/backend, /ml]
+    schedule: { interval: weekly }
+
+  - package-ecosystem: docker-compose # the MQTT broker image in deploy/compose.yaml
+    directory: /deploy
+    schedule: { interval: weekly }
+
+  - package-ecosystem: github-actions # the actions CI uses (.github/workflows)
+    directory: /
+    schedule: { interval: weekly }

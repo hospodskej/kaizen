@@ -5,7 +5,7 @@
 PIO ?= pio
 
 .PHONY: help setup api dev-web dev-backend dev-ml check check-web check-backend check-ml \
-        check-firmware build fw-build fw-flash fw-monitor up down ps logs
+        check-firmware audit build fw-build fw-flash fw-monitor up down ps logs
 
 help: ## List the available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -45,6 +45,14 @@ check-ml: ## Lint and test the Python ML service
 
 check-firmware: ## Run firmware unit tests on this computer (needs PlatformIO)
 	cd firmware && $(PIO) test -e native
+
+# --- Security ------------------------------------------------------------------------------
+audit: ## Check every dependency for known vulnerabilities (needs internet)
+	cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+	cd web && npm audit --audit-level=moderate
+	cd ml && uv export --frozen --no-hashes --no-emit-project --format requirements-txt > .audit-requirements.txt && \
+		uvx pip-audit@2.9.0 --requirement .audit-requirements.txt --no-deps --disable-pip; \
+		status=$$?; rm -f .audit-requirements.txt; exit $$status
 
 # --- Builds --------------------------------------------------------------------------------
 build: ## Build the web app and the backend binary

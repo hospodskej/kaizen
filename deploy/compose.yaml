@@ -65,7 +65,7 @@ services:
     # The message broker devices will publish to. Nothing uses it yet; it's here so the
     # topology is real from day one.
     <<: *hardening
-    image: eclipse-mosquitto:2.0.20
+    image: eclipse-mosquitto:2.0.23
     user: "1883:1883" # the image's unprivileged "mosquitto" user, never root
     ports:
       # Loopback only, whatever KAIZEN_BIND says, until devices have passwords and TLS

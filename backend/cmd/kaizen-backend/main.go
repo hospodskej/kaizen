@@ -65,6 +65,9 @@ func run(logger *slog.Logger) error {
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		// Request headers are small; 64 KB is plenty (Go's default is 1 MB). << is a bit
+		// shift: 64 << 10 = 64 × 1024.
+		MaxHeaderBytes: 64 << 10,
 	}
 
 	// ctx is cancelled when the process receives Ctrl+C (SIGINT) or SIGTERM (what Docker

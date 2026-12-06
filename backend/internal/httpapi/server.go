@@ -49,17 +49,8 @@ func NewHandler(d Deps) http.Handler {
 		// one origin (no CORS) and only one port needs exposing.
 		mux.Handle("/", http.FileServer(http.Dir(d.WebDir)))
 	}
-	return withSecurityHeaders(mux)
-}
-
-// withSecurityHeaders is *middleware*: a handler that wraps another handler to add
-// behaviour to every response (here: conservative browser security headers).
-func withSecurityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
-		h.Set("Referrer-Policy", "same-origin")
-		next.ServeHTTP(w, r)
-	})
+	// Middleware wraps the router like layers of an onion: a request passes through the
+	// security headers, then the cross-origin check, then reaches the route. See
+	// security.go.
+	return withSecurityHeaders(withCrossOriginProtection(mux))
 }

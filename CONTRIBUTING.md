@@ -6,7 +6,7 @@ before changing structure.
 | Part | Stack | Check |
 |---|---|---|
 | `web/` | Svelte 5 (runes) + TypeScript (strict) + Vite | `npm run check && npm test` |
-| `backend/` | Go 1.24, standard library first | `gofmt -l . && go vet ./... && go test ./...` |
+| `backend/` | Go 1.27, standard library first | `gofmt -l . && go vet ./... && go test ./...` |
 | `ml/` | Python 3.12, FastAPI, uv | `uv run ruff check . && uv run ruff format --check . && uv run pytest` |
 | `firmware/` | C/C++17, PlatformIO, Arduino on ESP32 | `pio test -e native && pio run -e esp32dev` |
 
@@ -39,8 +39,11 @@ first time it appears in a file (see "Comments teach" below).
   name language concepts the first time they appear in a file.
 - **Dependencies:** add one only when the standard library or existing tools genuinely
   aren't enough; pin exact versions (lockfiles are committed).
-- **Security:** no secrets in the repo (`.env` is git-ignored); before devices go live,
-  MQTT needs per-device credentials, ACLs and TLS (see `deploy/mosquitto/mosquitto.conf`).
+- **Secure by default, in every change.** Follow the checklist in `SECURITY.md` (validate
+  all input, size limits, no state changes on GET, no secrets in the repo, logs or tests,
+  containers non-root and read-only). New security headers, auth or network exposure need
+  tests. `make audit` must stay clean, and `SECURITY.md` is updated whenever a
+  protection or a known gap changes.
 - **Visual changes:** check phone (390 px) and desktop (1440 px) with Playwright
   screenshots, with no console errors.
 - No tool, assistant or generator attribution anywhere in the repo, commits or PRs.

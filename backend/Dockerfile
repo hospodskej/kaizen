@@ -5,7 +5,7 @@
 # Each FROM starts a *stage*. Only the last stage ships; the build tools stay behind.
 
 # --- Stage 1: build the Svelte web app into static files ---------------------------------
-FROM node:22.12-alpine AS web
+FROM node:22.23.5-alpine AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -13,7 +13,7 @@ COPY web/ ./
 RUN npm run build
 
 # --- Stage 2: compile the Go server into one static binary -------------------------------
-FROM golang:1.24-alpine AS backend
+FROM golang:1.27.4-alpine AS backend
 WORKDIR /src/backend
 COPY backend/go.mod ./
 RUN go mod download

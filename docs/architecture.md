@@ -93,9 +93,12 @@ make fw-flash && make fw-monitor   # ESP32 plugged in over USB
 
 ## Security
 
-- **Now:** loopback-only services, security headers on every backend response, no
-  secrets in the repo (`.env` is git-ignored), containers run as non-root with read-only
-  filesystems and no Linux capabilities.
+Details, the threat model and the checklist for every change: [SECURITY.md](../SECURITY.md).
+
+- **Now:** loopback-only services, a strict Content Security Policy and CSRF protection on
+  the backend, validated and size-limited input, dependency scanning in CI, no secrets in
+  the repo (`.env` is git-ignored), containers run as non-root with read-only filesystems
+  and no Linux capabilities.
 - **Before the first real device:** MQTT username/password per device, topic ACLs (each
   device may only publish to its own `kaizen/v1/<id>/...` topics), TLS, devices on a
   separate VLAN without internet access.

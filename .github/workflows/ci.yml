@@ -5,6 +5,16 @@ name: CI
 on:
   push:
   pull_request:
+  # Also every Monday at 06:17 UTC: new vulnerabilities are found in dependencies that
+  # haven't changed, so the security job must run even when the code doesn't.
+  schedule:
+    - cron: "17 6 * * 1"
+
+# Least privilege: jobs may only read the repository. If a build step or a dependency
+# were ever compromised, it couldn't push code or change settings with this workflow's
+# token.
+permissions:
+  contents: read
 
 jobs:
   web:
@@ -70,3 +80,28 @@ jobs:
         run: pio test -e native
       - name: Build for the ESP32
         run: pio run -e esp32dev
+
+  security:
+    # Checks every dependency (and the Go standard library itself) against public
+    # databases of known vulnerabilities. Run the same locally with `make audit`.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+      - name: Go (govulncheck reports only vulnerabilities our code can actually reach)
+        working-directory: backend
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: npm (npm audit)
+        working-directory: web
+        run: npm audit --audit-level=moderate
+      - uses: astral-sh/setup-uv@v6
+      - name: Python (pip-audit, on the exact versions in uv.lock)
+        working-directory: ml
+        run: |
+          uv export --frozen --no-hashes --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.9.0 --requirement "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
