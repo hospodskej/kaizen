@@ -5,7 +5,7 @@
 // clear and repaint everything about 60 times per second.
 
 import type { Activity } from "./activity";
-import type { Frame, Network } from "./network";
+import type { Network } from "./network";
 
 const TAU = Math.PI * 2;
 
@@ -18,44 +18,16 @@ const COLOR = {
   hot: "240,250,255",
 } as const;
 
-/**
- * Paint the background: fill with `color`, then copy the pre-rendered glow image (see
- * glow.ts) centred on the network. This covers every pixel, so it also erases the previous
- * frame.
- */
-export function drawBackdrop(
-  ctx: CanvasRenderingContext2D,
-  size: { width: number; height: number }, // an inline object type
-  color: string,
-  glow: HTMLCanvasElement,
-  frame: Frame,
-): void {
-  ctx.globalCompositeOperation = "source-over"; // normal painting: new pixels replace old
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, size.width, size.height);
-
-  // The glow's dither pattern only works if each of its pixels lands on exactly one
-  // screen pixel: scaling or a half-pixel offset would blur the noise and bring the bands
-  // back. So switch from CSS pixels to real device pixels (an identity transform), draw at
-  // whole-number positions, then restore the previous transform.
-  const transform = ctx.getTransform();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const x = Math.round(frame.cx * transform.a - glow.width / 2);
-  const y = Math.round(frame.cy * transform.d - glow.height / 2);
-  ctx.drawImage(glow, x, y);
-  ctx.setTransform(transform);
-}
-
-/**
- * Draw the network on top of the backdrop. Nodes must already be projected for time `t`
- * (see network.project).
- */
+/** Draw one frame. Nodes must already be projected for time `t` (see network.project). */
 export function drawFrame(
   ctx: CanvasRenderingContext2D,
   network: Network,
   activity: Activity,
+  size: { width: number; height: number }, // an inline object type
   t: number,
 ): void {
+  ctx.clearRect(0, 0, size.width, size.height);
+
   // "lighter" blending adds colours together where shapes overlap, which makes glows
   // stack up brighter, like light does.
   ctx.globalCompositeOperation = "lighter";
