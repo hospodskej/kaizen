@@ -49,9 +49,6 @@ export interface View {
   height: number;
   /** Radius of the sphere on screen, in CSS pixels. */
   radius: number;
-  /** Extra rotation from the pointer, in radians. */
-  tiltX: number;
-  tiltY: number;
 }
 
 /** The sphere's centre and size on screen for one frame. */
@@ -62,6 +59,17 @@ export interface Frame {
 }
 
 const TAU = Math.PI * 2; // a full circle in radians
+
+/** Seconds for one full turn of the spin, unless project() is told otherwise. */
+export const DEFAULT_TURN_SECONDS = 60;
+
+/**
+ * The spin angle (radians around the vertical axis) at time `t`: a steady rotation that
+ * completes one full turn (TAU radians) every `turnSeconds`.
+ */
+export function spinAngle(t: number, turnSeconds: number): number {
+  return (t / turnSeconds) * TAU;
+}
 
 /**
  * Places `nodeCount` nodes in a sphere and links each to its `linksPerNode` nearest
@@ -122,11 +130,19 @@ export function createNetwork({ nodeCount, linksPerNode, seed }: NetworkOptions)
 /**
  * Rotates, floats and projects every node to screen space for time `t` (in seconds).
  * It updates each node's `screen` field in place and returns the frame geometry.
+ *
+ * `turnSeconds = DEFAULT_TURN_SECONDS` is a *default parameter*: callers may leave it out.
  */
-export function project(network: Network, t: number, view: View): Frame {
-  // Two rotation angles: a slow spin around the vertical axis, and a gently wobbling tilt.
-  const spin = t * 0.11 + view.tiltY;
-  const tilt = 0.32 + Math.sin(t * 0.17) * 0.1 + view.tiltX;
+export function project(
+  network: Network,
+  t: number,
+  view: View,
+  turnSeconds = DEFAULT_TURN_SECONDS,
+): Frame {
+  // Two rotation angles: a steady spin around the vertical axis, and a gently wobbling
+  // tilt towards the viewer, so the sphere is seen slightly from above.
+  const spin = spinAngle(t, turnSeconds);
+  const tilt = 0.32 + Math.sin(t * 0.17) * 0.1;
   const cosS = Math.cos(spin);
   const sinS = Math.sin(spin);
   const cosT = Math.cos(tilt);

@@ -3,7 +3,7 @@
 // describe() groups related tests; it() is one test; expect(x).toBe(y) checks a value.
 // Tests check *behaviour* (what the code promises), not how it's implemented.
 import { describe, expect, it } from "vitest";
-import { createNetwork, project } from "./network";
+import { createNetwork, project, spinAngle } from "./network";
 
 const options = { nodeCount: 120, linksPerNode: 4, seed: 42 };
 
@@ -38,7 +38,7 @@ describe("createNetwork", () => {
 describe("project", () => {
   it("keeps the network on screen with depth in 0..1", () => {
     const network = createNetwork(options);
-    const view = { width: 1440, height: 900, radius: 342, tiltX: 0.2, tiltY: -0.3 };
+    const view = { width: 1440, height: 900, radius: 342 };
     for (const t of [0, 3.7, 120]) {
       project(network, t, view);
       for (const { screen } of network.nodes) {
@@ -54,8 +54,26 @@ describe("project", () => {
 
   it("floats: the centre moves over time", () => {
     const network = createNetwork(options);
-    const view = { width: 800, height: 800, radius: 300, tiltX: 0, tiltY: 0 };
+    const view = { width: 800, height: 800, radius: 300 };
     const ys = [0, 1, 2, 3].map((t) => project(network, t, view).cy);
     expect(new Set(ys).size).toBeGreaterThan(1);
+  });
+
+  it("spins on its own: the picture changes with time alone", () => {
+    const network = createNetwork(options);
+    const view = { width: 800, height: 800, radius: 300 };
+    project(network, 0, view);
+    const before = network.nodes[0]?.screen.x;
+    project(network, 5, view);
+    expect(network.nodes[0]?.screen.x).not.toBe(before);
+  });
+});
+
+describe("spinAngle", () => {
+  it("makes one full turn every turnSeconds", () => {
+    expect(spinAngle(0, 60)).toBe(0);
+    expect(spinAngle(15, 60)).toBeCloseTo(Math.PI / 2); // a quarter turn
+    expect(spinAngle(60, 60)).toBeCloseTo(Math.PI * 2);
+    expect(spinAngle(60, 120)).toBeCloseTo(Math.PI); // slower spin: half a turn
   });
 });
