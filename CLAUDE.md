@@ -12,6 +12,19 @@ before changing structure.
 
 `make check` runs all of them. It must be green before every commit.
 
+## Who writes what
+
+The owner is learning by building: **they write `backend/`, `ml/` and `firmware/`
+themselves**, and they design the HTTP and MQTT contracts in `api/`.
+
+- Other contributions are limited to `web/` (the frontend and all visuals) and to tooling,
+  Docker and docs.
+- In the owner's parts, only explain, review or point out bugs. Don't write or change their
+  code unless they ask for that specific change.
+- When the frontend needs data the backend doesn't serve yet, propose the endpoint as an
+  `api/http/backend.yaml` change for the owner to accept and implement. Meanwhile, build
+  the UI against the contract with fake data in tests.
+
 ## Rules
 
 - **Contracts first:** any change to how parts talk starts in `api/` (OpenAPI for HTTP,
