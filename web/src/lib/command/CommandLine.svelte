@@ -159,7 +159,7 @@
       ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
     font-size: 16px; /* 16px or more stops phones from zooming in on focus */
     line-height: 1.5;
-    color: rgba(196, 236, 255, 0.85);
+    color: rgba(var(--kaizen-node), 0.85);
   }
 
   /* A fixed height (5 lines), newest at the bottom: the area above (the network) never
@@ -182,11 +182,11 @@
   }
 
   .input {
-    color: rgba(196, 236, 255, 0.45);
+    color: rgba(var(--kaizen-node), 0.45);
   }
 
   .error {
-    color: rgba(255, 150, 130, 0.9);
+    color: rgba(var(--kaizen-error), 0.9);
   }
 
   form {
@@ -195,17 +195,17 @@
     gap: 0.6em;
     margin-top: 0.4em;
     padding: 0.35em 0;
-    border-bottom: 1px solid rgba(90, 170, 255, 0.25);
+    border-bottom: 1px solid rgba(var(--kaizen-edge), 0.25);
     transition: border-color 0.2s;
   }
 
   /* :focus-within = while anything inside (the input) has focus. */
   form:focus-within {
-    border-color: rgba(90, 170, 255, 0.7);
+    border-color: rgba(var(--kaizen-edge), 0.7);
   }
 
   .prompt {
-    color: rgb(47, 180, 255);
+    color: rgb(var(--kaizen-glow));
   }
 
   input {
@@ -217,11 +217,11 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    caret-color: rgb(47, 180, 255);
+    caret-color: rgb(var(--kaizen-glow));
   }
 
   input::placeholder {
-    color: rgba(196, 236, 255, 0.25);
+    color: rgba(var(--kaizen-node), 0.25);
   }
 
   /* Hidden on screen, still read by screen readers. */

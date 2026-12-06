@@ -17,6 +17,7 @@ npm run gen:api     # regenerate src/lib/api/schema.d.ts from ../api/http/backen
 src/
   main.ts                 entry point: mounts App into index.html
   App.svelte              the page
+  theme.css               every colour, as CSS variables: change the look here
   app.css                 global styles
   lib/
     api/                  the only code that talks to the backend
@@ -26,6 +27,7 @@ src/
       network.ts          graph + 3D projection (pure logic)
       activity.ts         signals and cascades (pure logic)
       renderer.ts         canvas drawing
+      palette.ts          reads the theme's colours for the canvas (pure logic)
       random.ts           seeded random numbers
       NeuralNetwork.svelte  wires canvas, loop and browser events
     command/              the command line under the network

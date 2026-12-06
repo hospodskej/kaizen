@@ -12,5 +12,5 @@ body,
 body {
   /* One solid colour. A large, subtle gradient looks like stripes ("banding"): a dark
      screen only has a few distinct shades to fade through, so each shows as a ring. */
-  background: #05080d;
+  background: var(--kaizen-background); /* from theme.css */
 }

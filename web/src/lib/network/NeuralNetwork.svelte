@@ -13,6 +13,7 @@
   import { onMount } from "svelte";
   import { Activity } from "./activity";
   import { DEFAULT_TURN_SECONDS, createNetwork, project, type View } from "./network";
+  import { readPalette } from "./palette";
   import { drawFrame } from "./renderer";
 
   // Props are the component's inputs. The `?` makes each one optional.
@@ -77,10 +78,12 @@
     // Some people turn on "reduce motion" in their OS settings: we then show a still frame.
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const view: View = { width: 0, height: 0, radius: 0 };
+    // The colours, read once from the theme's CSS variables (src/theme.css).
+    const palette = readPalette(getComputedStyle(document.documentElement));
 
     function render(t: number): void {
       project(network, t, view, turnSeconds); // fills in each node's screen position
-      drawFrame(ctx, network, live, view, t);
+      drawFrame(ctx, network, live, palette, view, t);
     }
 
     // Match the canvas's pixels to its size on the page (CSS makes it fill its parent). On

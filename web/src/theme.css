@@ -1,0 +1,24 @@
+/* theme.css: every colour in the app, in one place. Change the look here.
+
+   These are CSS *custom properties* ("variables"): a name starting with -- holds a value,
+   and var(--name) uses it anywhere in the CSS. :root is the <html> element, so these are
+   visible to the whole page. The neural network's canvas reads them too (see
+   lib/network/palette.ts), so the canvas and the page always match.
+
+   Colours are "red, green, blue" triplets (0-255 each) rather than finished colours, so
+   each use can add its own transparency: rgba(var(--kaizen-node), 0.5).
+
+   Current palette: "Nixie amber", the warm orange of Nixie tubes and glowing filaments. */
+:root {
+  /* The page behind everything. Keep index.html's theme-color the same. */
+  --kaizen-background: #0b0806;
+
+  /* The network */
+  --kaizen-edge: 255, 179, 71; /* links between nodes */
+  --kaizen-node: 255, 222, 170; /* nodes, and the command line's text */
+  --kaizen-glow: 255, 122, 26; /* glow around firing nodes and signals; the prompt */
+  --kaizen-hot: 255, 244, 225; /* the bright core of a travelling signal */
+
+  /* Messages that something went wrong. Deliberately not amber, so errors stand out. */
+  --kaizen-error: 255, 110, 100;
+}
