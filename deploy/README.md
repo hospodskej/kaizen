@@ -26,7 +26,14 @@ grep UBUNTU_CODENAME /etc/os-release
 It should print a name such as `jammy` (22.04) or `noble` (24.04). Then:
 
 ```bash
-sudo apt update && sudo apt install -y ca-certificates curl git make
+sudo apt update
+```
+
+If `apt update` reports errors about *other* repositories (for example an expired key,
+`EXPKEYSIG`), carry on: they don't affect the packages below. Fix those keys separately.
+
+```bash
+sudo apt install -y ca-certificates curl git make
 ```
 
 ```bash
@@ -38,7 +45,11 @@ sudo install -m 0755 -d /etc/apt/keyrings && sudo curl -fsSL https://download.do
 ```
 
 ```bash
-sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo apt update
+```
+
+```bash
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 ```
 
 To use `docker` without `sudo`, add yourself to the `docker` group, then log out and back
