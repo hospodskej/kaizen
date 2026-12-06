@@ -102,22 +102,25 @@ on 127.0.0.1 only, until devices have passwords and TLS.
 
 ## Data and backups
 
-Everything that must survive lives in **named volumes** (today only `kaizen_mqtt-data`;
-the database will be one too). Containers and images are disposable: `make down` and a
+Everything that must survive lives in **named volumes**: `kaizen_kaizen-data` (your
+planner) and `kaizen_mqtt-data` (the broker). Containers and images are disposable: `make down` and a
 rebuild never touch volumes. Only `docker volume rm` or `docker compose down -v` deletes
 them.
 
-To back up a volume to a file in the current folder:
+To back up your planner to a file in the current folder (the same works for
+`kaizen_mqtt-data`):
 
 ```bash
-docker run --rm -v kaizen_mqtt-data:/data:ro -v "$PWD":/backup alpine:3.22 tar czf /backup/mqtt-data.tgz -C /data .
+docker run --rm -v kaizen_kaizen-data:/data:ro -v "$PWD":/backup alpine:3.22 tar czf /backup/kaizen-data.tgz -C /data .
 ```
 
 To restore it (with the stack stopped):
 
 ```bash
-docker run --rm -v kaizen_mqtt-data:/data -v "$PWD":/backup alpine:3.22 tar xzf /backup/mqtt-data.tgz -C /data
+docker run --rm -v kaizen_kaizen-data:/data -v "$PWD":/backup alpine:3.22 tar xzpf /backup/kaizen-data.tgz -C /data
 ```
+
+The backup holds your personal data: keep it somewhere private.
 
 ## 3. Moving to a server
 

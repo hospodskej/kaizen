@@ -10,19 +10,50 @@
 <script lang="ts">
   import CommandLine from "./lib/command/CommandLine.svelte";
   import NeuralNetwork from "./lib/network/NeuralNetwork.svelte";
+  import Planner from "./lib/planner/Planner.svelte";
+  import { SEGMENTS, type SegmentId } from "./lib/segments/segments";
 
-  // bind:this below stores the network component here, so we can call its burst().
+  // bind:this below stores the components here, so we can call their exported functions.
   // ReturnType<typeof NeuralNetwork> is "whatever the component gives back": its exports.
   let network: ReturnType<typeof NeuralNetwork> | undefined = $state();
+  let planner: ReturnType<typeof Planner> | undefined = $state();
+
+  // Which segment is open (null = home: just the network), and whether its node has
+  // arrived at the front, so its panels can pop out of it.
+  let segment: SegmentId | null = $state(null);
+  let arrived = $state(false);
+  let origin: { x: number; y: number } | null = $state(null);
+
+  function navigate(target: SegmentId | "home"): void {
+    const next = target === "home" ? null : target;
+    if (next === segment) return; // already there
+    segment = next;
+    arrived = false; // panels close now; they reopen once the network has turned
+  }
+
+  // Called by the network when the segment's node is in place.
+  function onFocused(): void {
+    origin = network?.focusPoint() ?? null;
+    arrived = true;
+  }
 </script>
 
-<main class="layout">
+<main class="layout" class:open={segment !== null}>
   <div class="stage">
-    <NeuralNetwork bind:this={network} />
+    <NeuralNetwork bind:this={network} focus={segment ? SEGMENTS[segment] : null} onfocused={onFocused} />
   </div>
-  <!-- Every command sends a burst of signals through the network. -->
-  <CommandLine onsubmit={() => network?.burst()} />
+  <!-- Every command sends a burst of signals through the network; afterwards an open
+       planner reloads, in case the command changed it (e.g. `todo …`). -->
+  <CommandLine
+    onsubmit={() => network?.burst()}
+    onnavigate={navigate}
+    oncomplete={() => planner?.refresh()}
+  />
 </main>
+
+{#if segment === "plans" && arrived}
+  <Planner bind:this={planner} {origin} />
+{/if}
 
 <style>
   /* A column: the network above, the command line right below it, the pair centred. */
@@ -31,6 +62,14 @@
     display: flex;
     flex-direction: column;
     justify-content: center; /* share any leftover height above and below the pair */
+  }
+
+  /* On phones, while a segment is open, its panels fill the screen above the command
+     line: pin the command line to the bottom so they meet exactly (see Planner.svelte). */
+  @media (max-width: 899px) {
+    .layout.open {
+      justify-content: flex-end;
+    }
   }
 
   .stage {

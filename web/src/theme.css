@@ -19,6 +19,9 @@
   --kaizen-glow: 255, 122, 26; /* glow around firing nodes and signals; the prompt */
   --kaizen-hot: 255, 244, 225; /* the bright core of a travelling signal */
 
+  /* Panels (a segment's screens): drawn semi-transparent over the network. */
+  --kaizen-panel: 20, 14, 9;
+
   /* Messages that something went wrong. Deliberately not amber, so errors stand out. */
   --kaizen-error: 255, 110, 100;
 }

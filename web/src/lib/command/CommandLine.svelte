@@ -4,12 +4,13 @@
   This file only wires things together: it keeps what's on screen and handles keys. Which
   commands run where lives in commands.ts (most run on the backend); the Up/Down history
   in history.ts.
-  Usage: <CommandLine onsubmit={(command) => ...} />
+  Usage: <CommandLine onsubmit={(command) => ...} onnavigate={(target) => ...} />
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { fade } from "svelte/transition";
   import { sendCommand } from "../api/client";
+  import type { SegmentId } from "../segments/segments";
   import { runCommand } from "./commands";
   import { unexpired } from "./expiry";
   import { CommandHistory } from "./history";
@@ -17,8 +18,13 @@
   interface Props {
     /** Called with each command as it's submitted (before it has finished running). */
     onsubmit?: (command: string) => void;
+    /** Called when a command opens a segment, or with "home" to close it. Escape on an
+     *  empty command line also asks to go home. */
+    onnavigate?: (target: SegmentId | "home") => void;
+    /** Called after each command has finished (it may have changed data on screen). */
+    oncomplete?: () => void;
   }
-  let { onsubmit }: Props = $props();
+  let { onsubmit, onnavigate, oncomplete }: Props = $props();
 
   interface Line {
     id: number; // a stable key, so Svelte knows which line is which when the list changes
@@ -67,15 +73,18 @@
       const reply = await runCommand(command, { sendCommand: (input) => sendCommand(input) });
       if (reply.clear) lines = [];
       show(reply.kind, reply.lines);
+      if (reply.navigate) onnavigate?.(reply.navigate);
     } catch {
       show("error", ["something went wrong running that command"]);
     }
+    oncomplete?.();
   }
 
-  // Up/Down browse the history, Escape clears the line.
+  // Up/Down browse the history. Escape clears the line, or on an empty line goes home.
   async function onKeydown(event: KeyboardEvent): Promise<void> {
     if (event.key === "ArrowUp") value = history.previous(value);
     else if (event.key === "ArrowDown") value = history.next();
+    else if (event.key === "Escape" && value === "") onnavigate?.("home");
     else if (event.key === "Escape") value = "";
     else return;
     event.preventDefault(); // otherwise Up/Down also move the caret
@@ -84,10 +93,15 @@
   }
 
   // Typing anywhere on the page goes to the command line, like a terminal.
+  // But not while you're using something else that takes keys (a planner text field, or
+  // Space on a check box or button): that key press belongs to it.
   function onWindowKeydown(event: KeyboardEvent): void {
     const typing = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+    // closest() looks at the element and its ancestors for a match of the CSS selector.
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("input, textarea, select, button, a, [contenteditable]")) return;
     // Focusing during keydown makes the browser deliver this key press to the input.
-    if (typing && document.activeElement !== input) input.focus();
+    if (typing) input.focus();
   }
 
   // How long a disappearing line takes to fade out. Zero for people who asked their system
@@ -150,6 +164,10 @@
 
 <style>
   .command {
+    /* Above the planner's layer (z-index 1), so the command line stays usable when
+       panels are open. z-index only works on positioned elements, hence relative. */
+    position: relative;
+    z-index: 2;
     /* min(): as wide as 560px, but never wider than the screen minus 16px each side. */
     width: min(560px, calc(100% - 32px));
     margin: 0 auto;
@@ -224,13 +242,4 @@
     color: rgba(var(--kaizen-node), 0.25);
   }
 
-  /* Hidden on screen, still read by screen readers. */
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 </style>

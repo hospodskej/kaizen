@@ -7,9 +7,12 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/hospodskej/kaizen/backend/internal/planner"
 )
 
 // Kind says how the web app should show a reply.
@@ -39,68 +42,82 @@ type MLHealthChecker interface {
 	Health(ctx context.Context) error
 }
 
+// TaskBook is what the todo command needs from the planner. planner.Store satisfies it;
+// tests pass a fake.
+type TaskBook interface {
+	Tasks() []planner.Task
+	AddTask(planner.NewTask) (planner.Task, error)
+}
+
 // command is one entry in the registry: what `help` says about it, and what it does.
 // Lowercase = unexported: only this package can see it.
 type command struct {
+	usage       string // how to call it, for help: "todo [task]"
 	description string
-	// run is a *function-typed field*: it holds a function, called like c.run(ctx).
-	run func(ctx context.Context) Reply
+	// run is a *function-typed field*: it holds a function, called like c.run(ctx, args).
+	// args is whatever was typed after the command's name, trimmed ("" if nothing).
+	run func(ctx context.Context, args string) Reply
 }
 
 // Runner holds the registered commands and what they need to do their work.
 type Runner struct {
 	version  string
 	ml       MLHealthChecker
+	tasks    TaskBook           // nil when there's no planner (some tests)
 	commands map[string]command // a *map*: name → command, for quick lookup
 	names    []string           // registration order, so `help` lists them predictably
 }
 
 // NewRunner creates a Runner with every command registered. It returns a *pointer*
 // (*Runner): one shared Runner instead of copies of it.
-func NewRunner(version string, ml MLHealthChecker) *Runner {
-	r := &Runner{version: version, ml: ml, commands: map[string]command{}}
+func NewRunner(version string, ml MLHealthChecker, tasks TaskBook) *Runner {
+	r := &Runner{version: version, ml: ml, tasks: tasks, commands: map[string]command{}}
 	// r.help is a *method value*: the method bound to this particular r, usable like
 	// any other function.
-	r.add("help", "list the commands", r.help)
-	r.add("status", "check the backend and the services behind it", r.status)
+	r.add("help", "help", "list the commands", r.help)
+	r.add("status", "status", "check the backend and the services behind it", r.status)
+	r.add("todo", "todo [task]", "add a task to the planner, or list open tasks", r.todo)
 	return r
 }
 
 // add registers a command. A method has a *receiver* (r *Runner) before its name: that
 // is the value it's called on, like `this` or `self` in other languages.
-func (r *Runner) add(name, description string, run func(context.Context) Reply) {
-	r.commands[name] = command{description: description, run: run}
+func (r *Runner) add(name, usage, description string, run func(context.Context, string) Reply) {
+	r.commands[name] = command{usage: usage, description: description, run: run}
 	r.names = append(r.names, name) // append returns the (possibly new) slice
 }
 
-// Run executes one line of input. Command names ignore case and surrounding spaces.
-// It always returns a Reply, even for unknown commands, so the caller just sends it on.
+// Run executes one line of input: the first word picks the command (ignoring case), the
+// rest is its argument. It always returns a Reply, even for unknown commands, so the
+// caller just sends it on.
 func (r *Runner) Run(ctx context.Context, input string) Reply {
 	trimmed := strings.TrimSpace(input)
+	// strings.Cut splits at the first space: "todo buy milk" → "todo", "buy milk", true.
+	name, args, _ := strings.Cut(trimmed, " ")
 	// The "comma ok" idiom: looking up a map key gives the value and whether it existed.
-	cmd, ok := r.commands[strings.ToLower(trimmed)]
+	cmd, ok := r.commands[strings.ToLower(name)]
 	if !ok {
 		// %q prints the value in double quotes, escaping anything unprintable.
 		return Reply{Kind: Error, Lines: []string{fmt.Sprintf("unknown command %q. Type help.", trimmed)}}
 	}
-	return cmd.run(ctx)
+	return cmd.run(ctx, strings.TrimSpace(args))
 }
 
-// help lists every command with its description, names padded into a column.
-func (r *Runner) help(context.Context) Reply {
+// help lists every command with its description, usages padded into a column.
+func (r *Runner) help(context.Context, string) Reply {
 	// make([]string, 0, n) creates an empty slice with room for n items, so append
 	// doesn't have to grow it step by step.
 	lines := make([]string, 0, len(r.names))
 	for _, name := range r.names { // range over a slice gives (index, value); _ skips index
-		// %-8s pads the name with spaces to 8 characters, left-aligned.
-		lines = append(lines, fmt.Sprintf("%-8s%s", name, r.commands[name].description))
+		// %-14s pads the usage with spaces to 14 characters, left-aligned.
+		lines = append(lines, fmt.Sprintf("%-14s%s", r.commands[name].usage, r.commands[name].description))
 	}
 	return Reply{Kind: Output, Lines: lines}
 }
 
 // status reports the backend's version and whether the ML service answers, in one line
 // such as "backend ok · version 0.1.0 · ml ok".
-func (r *Runner) status(ctx context.Context) Reply {
+func (r *Runner) status(ctx context.Context, _ string) Reply {
 	// Give the ML service 2 seconds at most, so a hung service can't hang the command.
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel() // `defer` runs when the function returns: always release the timer
@@ -111,4 +128,54 @@ func (r *Runner) status(ctx context.Context) Reply {
 	}
 	line := fmt.Sprintf("backend %s · version %s · ml %s", overall, r.version, ml)
 	return Reply{Kind: Output, Lines: []string{line}}
+}
+
+// todo adds its argument as a planner task ("todo book the dentist"), or with no
+// argument lists the open tasks.
+func (r *Runner) todo(_ context.Context, args string) Reply {
+	if r.tasks == nil {
+		return Reply{Kind: Error, Lines: []string{"the planner isn't available"}}
+	}
+	if args == "" {
+		return r.openTasks()
+	}
+	task, err := r.tasks.AddTask(planner.NewTask{Title: args})
+	if err != nil {
+		// Bad input and a full planner are the user's to fix: say why. Anything else
+		// (a disk error) stays vague here; the HTTP layer logs such errors in full.
+		if errors.Is(err, planner.ErrInvalid) || errors.Is(err, planner.ErrLimit) {
+			return Reply{Kind: Error, Lines: []string{err.Error()}}
+		}
+		return Reply{Kind: Error, Lines: []string{"could not save the task"}}
+	}
+	return Reply{Kind: Output, Lines: []string{"added to your tasks: " + task.Title}}
+}
+
+// maxListed caps how many tasks `todo` prints, to keep the command line's output short.
+const maxListed = 5
+
+// openTasks lists up to maxListed open tasks, oldest first.
+func (r *Runner) openTasks() Reply {
+	var open []planner.Task // declared without a value: a nil slice, which append handles
+	for _, t := range r.tasks.Tasks() {
+		if !t.Done {
+			open = append(open, t)
+		}
+	}
+	if len(open) == 0 {
+		return Reply{Kind: Output, Lines: []string{"no open tasks. Add one: todo <task>"}}
+	}
+	lines := []string{fmt.Sprintf("%d open task(s):", len(open))}
+	for i, t := range open {
+		if i == maxListed {
+			lines = append(lines, fmt.Sprintf("…and %d more. Type plans to see them all.", len(open)-maxListed))
+			break // leave the loop early
+		}
+		line := "· " + t.Title
+		if t.Due != "" {
+			line += " (due " + t.Due + ")"
+		}
+		lines = append(lines, line)
+	}
+	return Reply{Kind: Output, Lines: lines}
 }

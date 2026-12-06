@@ -35,6 +35,11 @@ reachable by anyone but you.
 - Strict input handling: request bodies are size-limited, unknown JSON fields are
   rejected, every input is validated against the contract in `api/http/backend.yaml`.
 - Timeouts and header-size limits against slow or oversized requests.
+- Personal data (the planner) is saved to a file only its owner can read (mode 600) in a
+  private folder (700), written atomically so a crash can't corrupt it. Ids are random
+  and unguessable. Server errors are logged in full but never sent to the client.
+- Personal data never enters git (`backend/data/` is ignored) or an image build
+  (`.dockerignore`); in Docker it lives only in the `kaizen-data` volume.
 
 **Web app**
 - Svelte escapes all text it displays, so data can't turn into HTML. Never use `{@html}`
@@ -58,14 +63,18 @@ reachable by anyone but you.
 
 ## Known gaps (to close before Kaizen leaves localhost)
 
-1. **No login yet.** Anyone who can reach the backend can use it. Until authentication
-   exists, keep `KAIZEN_BIND=127.0.0.1` and reach it only through Tailscale.
+1. **No login yet.** Anyone who can reach the backend can read and change your planner.
+   Until authentication exists, keep `KAIZEN_BIND=127.0.0.1` and reach it only through
+   Tailscale.
 2. **No HTTPS of its own.** Use `tailscale serve` (HTTPS within your private network)
    rather than plain HTTP across a network.
 3. **MQTT is anonymous.** Before any real device connects: per-device passwords, ACLs
    (each device may only use its own topics) and TLS. See
    `deploy/mosquitto/mosquitto.conf`.
 4. **No rate limiting** of login attempts or commands. Comes with authentication.
+5. **Data at rest isn't encrypted.** The planner file is private to its owner, but anyone
+   with root on the machine (or the disk) can read it. Use full-disk encryption on the
+   laptop and server, and keep backups private.
 
 ## Checklist for every change
 

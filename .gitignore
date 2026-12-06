@@ -9,7 +9,8 @@ __pycache__/
 firmware/.pio/
 firmware/.vscode/
 
-# Local secrets and settings: never commit
+# Local secrets, settings and personal data: never commit
+backend/data/
 .env
 *.local
 

@@ -35,6 +35,10 @@ services:
       - "${KAIZEN_BIND:-127.0.0.1}:${KAIZEN_PORT:-8080}:8080"
     environment:
       KAIZEN_ML_URL: http://ml:8001 # containers find each other by service name
+    volumes:
+      # The planner's data. The container itself stays read-only; only this volume is
+      # writable, and it survives rebuilds and `make down`.
+      - kaizen-data:/data
     depends_on: [ml]
     healthcheck:
       # The image has no shell or curl, so the backend binary checks itself.
@@ -88,4 +92,5 @@ services:
 # All persistent data lives here (and only here), which is what makes moving and backing
 # up easy. See deploy/README.md.
 volumes:
+  kaizen-data: # the planner (and later, everything else you save)
   mqtt-data:

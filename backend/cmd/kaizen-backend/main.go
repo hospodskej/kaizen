@@ -19,6 +19,7 @@ import (
 	"github.com/hospodskej/kaizen/backend/internal/healthcheck"
 	"github.com/hospodskej/kaizen/backend/internal/httpapi"
 	"github.com/hospodskej/kaizen/backend/internal/mlclient"
+	"github.com/hospodskej/kaizen/backend/internal/planner"
 	"github.com/hospodskej/kaizen/backend/internal/version"
 )
 
@@ -36,6 +37,9 @@ func main() {
 
 	// slog is Go's structured logger: key/value pairs instead of free text.
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	// Make it the default too, so packages that log through slog's top-level functions
+	// (like httpapi's error logging) write to the same place in the same format.
+	slog.SetDefault(logger)
 
 	if err := run(logger); err != nil {
 		logger.Error("backend stopped", "error", err)
@@ -51,10 +55,18 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	// Load the planner's saved data. A corrupt file stops startup with a clear message
+	// rather than being overwritten (see planner.Open).
+	store, err := planner.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+
 	handler := httpapi.NewHandler(httpapi.Deps{
 		Version: version.Version,
 		ML:      mlclient.New(cfg.MLURL),
 		WebDir:  cfg.WebDir,
+		Planner: store,
 	})
 
 	srv := &http.Server{
@@ -81,7 +93,7 @@ func run(logger *slog.Logger) error {
 	serverErr := make(chan error, 1)
 	go func() {
 		logger.Info("backend listening", "addr", cfg.Addr, "version", version.Version,
-			"ml_url", cfg.MLURL, "web_dir", cfg.WebDir)
+			"ml_url", cfg.MLURL, "web_dir", cfg.WebDir, "data_dir", cfg.DataDir)
 		serverErr <- srv.ListenAndServe()
 	}()
 

@@ -26,10 +26,21 @@ src/
     network/              the floating neural network
       network.ts          graph + 3D projection (pure logic)
       activity.ts         signals and cascades (pure logic)
+      camera.ts           which way the network is turned; turning a node to the front
       renderer.ts         canvas drawing
       palette.ts          reads the theme's colours for the canvas (pure logic)
       random.ts           seeded random numbers
       NeuralNetwork.svelte  wires canvas, loop and browser events
+    segments/             what the command line can open (e.g. `plans`)
+      segments.ts         the list of segments: id, label, which node is theirs
+      pop.ts              panels popping out of the node (a Svelte transition)
+      Panel.svelte        the frame every panel shares
+    planner/              the planner segment
+      dates.ts            calendar arithmetic on YYYY-MM-DD strings (pure logic)
+      planner.ts          ordering tasks, a day's agenda, busy days (pure logic)
+      state.svelte.ts     the shared live state and actions (runes, backend passed in)
+      Planner.svelte      lays out the three panels below
+      TasksPanel.svelte, CalendarPanel.svelte, AgendaPanel.svelte
     command/              the command line under the network
       commands.ts         what each command does (pure logic, backend passed in)
       history.ts          Up/Down command history (pure logic)

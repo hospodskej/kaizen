@@ -7,6 +7,7 @@ func TestLoadDefaults(t *testing.T) {
 	// t.Setenv sets a variable for this test only and restores it afterwards.
 	t.Setenv("KAIZEN_ADDR", "")
 	t.Setenv("KAIZEN_ML_URL", "")
+	t.Setenv("KAIZEN_DATA_DIR", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -17,6 +18,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.MLURL != "http://127.0.0.1:8001" {
 		t.Errorf("MLURL = %q", cfg.MLURL)
+	}
+	if cfg.DataDir != "data" {
+		t.Errorf("DataDir = %q, want data", cfg.DataDir)
 	}
 }
 

@@ -3,6 +3,7 @@
 // This file has no Svelte and no canvas code: just data and math. Keeping logic separate
 // from drawing and from the UI framework makes it easy to test and to reuse.
 
+import type { Orientation } from "./camera";
 import { createRandom } from "./random";
 
 // An `interface` describes the shape of an object: which fields it has and their types.
@@ -59,17 +60,6 @@ export interface Frame {
 }
 
 const TAU = Math.PI * 2; // a full circle in radians
-
-/** Seconds for one full turn of the spin, unless project() is told otherwise. */
-export const DEFAULT_TURN_SECONDS = 60;
-
-/**
- * The spin angle (radians around the vertical axis) at time `t`: a steady rotation that
- * completes one full turn (TAU radians) every `turnSeconds`.
- */
-export function spinAngle(t: number, turnSeconds: number): number {
-  return (t / turnSeconds) * TAU;
-}
 
 /**
  * Places `nodeCount` nodes in a sphere and links each to its `linksPerNode` nearest
@@ -128,21 +118,43 @@ export function createNetwork({ nodeCount, linksPerNode, seed }: NetworkOptions)
 }
 
 /**
- * Rotates, floats and projects every node to screen space for time `t` (in seconds).
- * It updates each node's `screen` field in place and returns the frame geometry.
- *
- * `turnSeconds = DEFAULT_TURN_SECONDS` is a *default parameter*: callers may leave it out.
+ * The node that points most nearly in `direction` (an x, y, z vector), among nodes near
+ * the sphere's surface (at least `minRadius` from the centre), so it's clearly visible
+ * when turned to the front. Segments use this to own a node: always the same one, since
+ * the network is built from a fixed seed.
  */
-export function project(
+export function nodeToward(
   network: Network,
-  t: number,
-  view: View,
-  turnSeconds = DEFAULT_TURN_SECONDS,
-): Frame {
-  // Two rotation angles: a steady spin around the vertical axis, and a gently wobbling
-  // tilt towards the viewer, so the sphere is seen slightly from above.
-  const spin = spinAngle(t, turnSeconds);
-  const tilt = 0.32 + Math.sin(t * 0.17) * 0.1;
+  direction: readonly [number, number, number],
+  minRadius = 0.6,
+): number {
+  const [dx, dy, dz] = direction; // *destructuring* an array into three variables
+  const length = Math.hypot(dx, dy, dz) || 1;
+  let best = 0;
+  let bestAlignment = -Infinity;
+  network.nodes.forEach((n, i) => {
+    const r = Math.hypot(n.x, n.y, n.z);
+    if (r < minRadius) return; // too deep inside the sphere
+    // The *dot product* of two unit vectors is the cosine of the angle between them:
+    // 1 = same direction, -1 = opposite.
+    const alignment = (n.x * dx + n.y * dy + n.z * dz) / (r * length);
+    if (alignment > bestAlignment) {
+      bestAlignment = alignment;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/**
+ * Rotates (by the camera's `orientation`), floats and projects every node to screen
+ * space at time `t` (in seconds). It updates each node's `screen` field in place and
+ * returns the frame geometry.
+ */
+export function project(network: Network, orientation: Orientation, t: number, view: View): Frame {
+  // Two rotation angles (see camera.ts): spin around the vertical axis, and tilt towards
+  // the viewer.
+  const { spin, tilt } = orientation;
   const cosS = Math.cos(spin);
   const sinS = Math.sin(spin);
   const cosT = Math.cos(tilt);

@@ -69,4 +69,26 @@ describe("runCommand", () => {
     expect((await runCommand("   ", backend)).lines).toEqual([]);
     expect(backend.sent).toEqual([]);
   });
+
+  it("opens a segment, and goes home, in the browser", async () => {
+    const backend = fakeBackend({ kind: "output", lines: [] });
+    const plans = await runCommand(" Plans ", backend);
+    expect(plans.navigate).toBe("plans");
+    expect(plans.lines[0]).toContain("home"); // tells you how to close it
+    expect((await runCommand("home", backend)).navigate).toBe("home");
+    expect(backend.sent).toEqual([]); // neither reached the backend
+  });
+
+  it("sends commands with arguments to the backend whole", async () => {
+    const backend = fakeBackend({ kind: "output", lines: ["added to your tasks: buy milk"] });
+    await runCommand("todo buy milk", backend);
+    expect(backend.sent).toEqual(["todo buy milk"]);
+  });
+
+  it("lists the browser's commands in help, including segments", async () => {
+    const backend = fakeBackend({ kind: "output", lines: [] });
+    const text = (await runCommand("help", backend)).lines.join("\n");
+    for (const name of ["plans", "home", "clear"]) expect(text).toContain(name);
+  });
 });
+

@@ -59,6 +59,20 @@ make check
 
 `make help` lists all commands.
 
+## Using it
+
+Type into the command line under the network (`help` lists everything):
+
+| Command | Does |
+|---|---|
+| `plans` | Opens your planner: the network turns to its node and three panels pop out: **tasks** (left), the **calendar** (top right) and the selected **day** (below it) |
+| `todo buy milk` | Adds a task without opening anything; `todo` alone lists open tasks |
+| `home` (or Escape) | Closes the panels |
+| `status` | Checks the backend and the ML service |
+
+The planner saves to `backend/data/planner.json` in development (git ignores it) and to
+the `kaizen-data` volume in Docker.
+
 ## Docker
 
 To run everything isolated in containers (no Node, Go or Python needed on the machine),

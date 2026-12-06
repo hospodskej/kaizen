@@ -13,7 +13,8 @@
 **/.DS_Store
 *.code-workspace
 
-# Secrets and local settings
+# Secrets, local settings and personal data (the planner's saved file)
+backend/data
 **/.env
 **/*.local
 

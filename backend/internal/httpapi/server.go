@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/hospodskej/kaizen/backend/internal/commands"
+	"github.com/hospodskej/kaizen/backend/internal/planner"
 )
 
 // MLHealthChecker is an *interface*: any type with a matching Health method satisfies it
@@ -25,6 +26,9 @@ type Deps struct {
 	ML      MLHealthChecker
 	// WebDir, when set, is a folder with the built web app served at "/".
 	WebDir string
+	// Planner stores tasks and events. Tests that don't need it leave it nil, and the
+	// planner's routes then don't exist.
+	Planner *planner.Store
 }
 
 // NewHandler builds the router: which URL path goes to which handler function.
@@ -33,11 +37,22 @@ func NewHandler(d Deps) http.Handler {
 
 	// The command line's commands. d.ML satisfies commands.MLHealthChecker too: both
 	// interfaces ask for the same Health method, and that's all Go checks.
-	runner := commands.NewRunner(d.Version, d.ML)
+	//
+	// A Go subtlety: an interface holding a nil pointer is *not* nil. Passing d.Planner
+	// straight in when it's nil would give the runner a non-nil TaskBook that crashes
+	// when used, so we only set it when there really is a planner.
+	var tasks commands.TaskBook
+	if d.Planner != nil {
+		tasks = d.Planner
+	}
+	runner := commands.NewRunner(d.Version, d.ML, tasks)
 
 	// Since Go 1.22 patterns can include the HTTP method: "GET /path".
 	mux.HandleFunc("GET /api/v1/health", healthHandler(d))
 	mux.HandleFunc("POST /api/v1/commands", commandsHandler(runner))
+	if d.Planner != nil {
+		registerPlanner(mux, d.Planner) // see planner.go
+	}
 
 	// Unknown /api/ paths get a JSON 404 instead of falling through to the web app.
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

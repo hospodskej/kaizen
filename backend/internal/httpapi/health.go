@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"time"
 )
@@ -36,11 +35,4 @@ func healthHandler(d Deps) http.HandlerFunc {
 		// 200 even when degraded: the backend itself is up and answering.
 		writeJSON(w, http.StatusOK, resp)
 	}
-}
-
-// writeJSON sends v as a JSON response. `any` means "a value of any type".
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v) // _ deliberately ignores the (unhelpful here) error
 }

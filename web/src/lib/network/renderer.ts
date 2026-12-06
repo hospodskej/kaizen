@@ -10,6 +10,13 @@ import type { Palette } from "./palette";
 
 const TAU = Math.PI * 2;
 
+/** A node to mark as the open segment's: a pulsing ring and a label. */
+export interface Highlight {
+  node: number; // index into network.nodes
+  label: string;
+  /** 0 = invisible, 1 = fully shown; fades the mark in and out. */
+  amount: number;
+}
 
 /** Draw one frame. Nodes must already be projected for time `t` (see network.project). */
 export function drawFrame(
@@ -19,6 +26,7 @@ export function drawFrame(
   palette: Palette, // colours, from the theme (see palette.ts)
   size: { width: number; height: number }, // an inline object type
   t: number,
+  highlight: Highlight | null = null,
 ): void {
   ctx.clearRect(0, 0, size.width, size.height);
 
@@ -81,4 +89,44 @@ export function drawFrame(
 
   // Reset blending so anything drawn after us behaves normally.
   ctx.globalCompositeOperation = "source-over";
+
+  if (highlight && highlight.amount > 0) drawHighlight(ctx, network, palette, highlight, t);
+}
+
+/** The open segment's mark: two rings around its node (one pulsing) and its name. */
+function drawHighlight(
+  ctx: CanvasRenderingContext2D,
+  network: Network,
+  palette: Palette,
+  { node, label, amount }: Highlight, // destructuring right in the parameter list
+  t: number,
+): void {
+  const screen = network.nodes[node]?.screen;
+  if (!screen) return;
+  const { x, y } = screen;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.4); // 0..1, about every 2.6 s
+
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = `rgba(${palette.glow},${0.9 * amount})`;
+  ctx.beginPath();
+  ctx.arc(x, y, 9, 0, TAU);
+  ctx.stroke();
+
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = `rgba(${palette.glow},${(0.15 + 0.35 * pulse) * amount})`;
+  ctx.beginPath();
+  ctx.arc(x, y, 15 + 6 * pulse, 0, TAU);
+  ctx.stroke();
+
+  // A short leader line up and to the right, then the label, like an instrument readout.
+  ctx.strokeStyle = `rgba(${palette.edge},${0.6 * amount})`;
+  ctx.beginPath();
+  ctx.moveTo(x + 7, y - 7);
+  ctx.lineTo(x + 26, y - 26);
+  ctx.lineTo(x + 34, y - 26);
+  ctx.stroke();
+  ctx.fillStyle = `rgba(${palette.node},${0.95 * amount})`;
+  ctx.font = "600 12px ui-monospace, Menlo, Consolas, monospace";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, x + 38, y - 26);
 }

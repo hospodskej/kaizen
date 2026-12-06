@@ -22,6 +22,10 @@ type Config struct {
 	// WebDir is an optional folder with the built web app (web/dist) to serve at "/".
 	// Empty means "API only" (in development, Vite serves the web app instead).
 	WebDir string
+	// DataDir is the folder where personal data (the planner) is saved. Relative paths
+	// are relative to where the backend runs: "data" means backend/data/ in development,
+	// which git ignores. In Docker it's /data, a volume.
+	DataDir string
 	// ShutdownTimeout is how long in-flight requests get to finish when stopping.
 	ShutdownTimeout time.Duration
 }
@@ -35,6 +39,7 @@ func Load() (Config, error) {
 		Addr:            getenv("KAIZEN_ADDR", "127.0.0.1:8080"),
 		MLURL:           getenv("KAIZEN_ML_URL", "http://127.0.0.1:8001"),
 		WebDir:          os.Getenv("KAIZEN_WEB_DIR"),
+		DataDir:         getenv("KAIZEN_DATA_DIR", "data"),
 		ShutdownTimeout: 10 * time.Second,
 	}
 

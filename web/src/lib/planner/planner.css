@@ -1,0 +1,136 @@
+/* planner.css: controls shared by the planner's panels (inputs, buttons, check boxes).
+   Component styles are scoped to one component, so styles several panels share live
+   here, as ordinary global classes. The "pl-" prefix keeps them from clashing with
+   anything else on the page. */
+
+.pl-form {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.pl-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(var(--kaizen-edge), 0.25);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: inherit;
+  /* The date and time pickers are drawn by the browser; this tints their highlights. */
+  accent-color: rgb(var(--kaizen-glow));
+}
+
+.pl-input:focus {
+  outline: none;
+  border-color: rgba(var(--kaizen-glow), 0.8);
+}
+
+.pl-input::placeholder {
+  color: rgba(var(--kaizen-node), 0.35);
+}
+
+/* The browser's own picker icon is dark on dark: invert it to be visible. */
+.pl-input::-webkit-calendar-picker-indicator {
+  filter: invert(0.8) sepia(1) saturate(3) hue-rotate(-10deg);
+  cursor: pointer;
+}
+
+.pl-input.narrow {
+  flex: 0 0 auto;
+  width: 8.5em;
+}
+
+.pl-button {
+  padding: 2px 8px;
+  border: 1px solid rgba(var(--kaizen-edge), 0.3);
+  background: transparent;
+  color: rgba(var(--kaizen-node), 0.85);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pl-button:hover,
+.pl-button:focus-visible {
+  border-color: rgba(var(--kaizen-glow), 0.9);
+  color: rgb(var(--kaizen-hot));
+  outline: none;
+}
+
+/* A small borderless button, e.g. the × that deletes a row. */
+.pl-icon {
+  border: 0;
+  padding: 0 4px;
+  background: transparent;
+  color: rgba(var(--kaizen-node), 0.35);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pl-icon:hover,
+.pl-icon:focus-visible {
+  color: rgb(var(--kaizen-error));
+  outline: none;
+}
+
+/* A round check box: a real <input type="checkbox"> (so keyboards and screen readers
+   work), restyled. appearance: none removes the browser's own drawing. */
+.pl-check {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 3px 0 0;
+  border: 1px solid rgba(var(--kaizen-edge), 0.6);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.pl-check:checked {
+  background: rgb(var(--kaizen-glow));
+  border-color: rgb(var(--kaizen-glow));
+  box-shadow: 0 0 8px rgba(var(--kaizen-glow), 0.7);
+}
+
+.pl-check:focus-visible {
+  outline: 1px solid rgb(var(--kaizen-glow));
+  outline-offset: 2px;
+}
+
+.pl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.pl-row .pl-icon {
+  visibility: hidden; /* shown on hover/focus below, to keep rows calm */
+}
+
+.pl-row:hover .pl-icon,
+.pl-row:focus-within .pl-icon {
+  visibility: visible;
+}
+
+/* Phones have no hover: always show the delete buttons there. */
+@media (hover: none) {
+  .pl-row .pl-icon {
+    visibility: visible;
+  }
+}
+
+.pl-muted {
+  color: rgba(var(--kaizen-node), 0.45);
+}
+
+.pl-error {
+  margin: 0 0 8px;
+  color: rgb(var(--kaizen-error));
+}

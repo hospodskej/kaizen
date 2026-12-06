@@ -14,3 +14,14 @@ body {
      screen only has a few distinct shades to fade through, so each shows as a ring. */
   background: var(--kaizen-background); /* from theme.css */
 }
+
+/* Hidden on screen, still read by screen readers: for labels a sighted user doesn't need
+   (the placeholder text already says what a field is for). Used across components. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

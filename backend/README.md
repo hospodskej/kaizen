@@ -18,6 +18,7 @@ kaizen-backend healthcheck           # exit 0 if the running server answers (Doc
 | `KAIZEN_ADDR` | `127.0.0.1:8080` | Where to listen. Localhost only by default. |
 | `KAIZEN_ML_URL` | `http://127.0.0.1:8001` | Base URL of the ML service. |
 | `KAIZEN_WEB_DIR` | *(empty)* | Folder with the built web app to serve at `/` (e.g. `../web/dist`). |
+| `KAIZEN_DATA_DIR` | `data` | Folder for personal data (the planner's `planner.json`). Created with owner-only permissions; git ignores `backend/data/`. |
 
 ## Layout
 
@@ -29,6 +30,7 @@ internal/                    private packages (Go forbids importing them from ou
   healthcheck/               the `healthcheck` command: probe the running server
   httpapi/                   routes, handlers, middleware
   mlclient/                  calls to the Python ML service
+  planner/                   tasks and calendar events: validation + a JSON file store
   version/                   build version (set at build time)
 ```
 
