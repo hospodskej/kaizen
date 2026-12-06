@@ -8,8 +8,10 @@
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { fade } from "svelte/transition";
   import { sendCommand } from "../api/client";
   import { runCommand } from "./commands";
+  import { unexpired } from "./expiry";
   import { CommandHistory } from "./history";
 
   interface Props {
@@ -22,6 +24,7 @@
     id: number; // a stable key, so Svelte knows which line is which when the list changes
     kind: "input" | "output" | "error";
     text: string;
+    shownAt: number; // when it appeared (Date.now(), in ms): lines expire after 30 s
   }
 
   const MAX_LINES = 50; // older lines are forgotten
@@ -35,7 +38,8 @@
   const history = new CommandHistory();
 
   function show(kind: Line["kind"], texts: string[]): void {
-    const added = texts.map((text) => ({ id: nextId++, kind, text }));
+    const shownAt = Date.now();
+    const added = texts.map((text) => ({ id: nextId++, kind, text, shownAt }));
     // [...a, ...b] (*spread*) builds a new array from both; slice(-n) keeps the last n.
     lines = [...lines, ...added].slice(-MAX_LINES);
   }
@@ -86,10 +90,24 @@
     if (typing && document.activeElement !== input) input.focus();
   }
 
+  // How long a disappearing line takes to fade out. Zero for people who asked their system
+  // to reduce motion: the line then simply goes.
+  let fadeMs = $state(600);
+
   onMount(() => {
     // Focus right away on computers, but not on touch screens, where focusing would pop
     // up the on-screen keyboard over the page.
     if (window.matchMedia("(pointer: fine)").matches) input.focus();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) fadeMs = 0;
+
+    // Once a second, drop lines older than 30 s. unexpired() returns the same array when
+    // nothing expired, so most ticks change nothing and redraw nothing.
+    // setInterval runs a function repeatedly, every 1000 ms here.
+    const timer = window.setInterval(() => {
+      const kept = unexpired(lines, Date.now());
+      if (kept !== lines) lines = kept;
+    }, 1000);
+    return () => window.clearInterval(timer); // stop it when the component goes away
   });
 </script>
 
@@ -102,7 +120,11 @@
   <div class="output" role="log" aria-live="polite">
     <!-- {#each list as item (key)} repeats the markup per item; the key tracks identity. -->
     {#each lines as line (line.id)}
-      <p class={line.kind}>{line.kind === "input" ? `› ${line.text}` : line.text}</p>
+      <!-- out:fade plays a fade-out *transition* when a line is removed, instead of it
+           vanishing abruptly. ("in:" would animate it appearing; we don't.) -->
+      <p class={line.kind} out:fade={{ duration: fadeMs }}>
+        {line.kind === "input" ? `› ${line.text}` : line.text}
+      </p>
     {/each}
   </div>
 

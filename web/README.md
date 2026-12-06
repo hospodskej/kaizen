@@ -31,6 +31,7 @@ src/
     command/              the command line under the network
       commands.ts         what each command does (pure logic, backend passed in)
       history.ts          Up/Down command history (pure logic)
+      expiry.ts           output lines disappear after 30 s (pure logic)
       CommandLine.svelte  the prompt, its output and the keyboard
 ```
 
