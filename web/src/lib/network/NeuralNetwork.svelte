@@ -11,7 +11,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Activity } from "./activity";
-  import { createNetwork, project, type View } from "./network";
+  import { DEFAULT_TURN_SECONDS, createNetwork, project, type View } from "./network";
   import { drawFrame } from "./renderer";
 
   // Props are the component's inputs. The `?` makes each one optional.
@@ -22,6 +22,8 @@
     /** Seconds between spontaneous sparks. */
     sparkInterval?: number;
     cascadeChance?: number;
+    /** Seconds for one full turn of the slow spin (bigger = slower). */
+    turnSeconds?: number;
   }
 
   // $props() is a Svelte 5 "rune": it reads the props passed in by the parent. Values
@@ -32,6 +34,7 @@
     seed = 20261205,
     sparkInterval = 0.25,
     cascadeChance = 0.42,
+    turnSeconds = DEFAULT_TURN_SECONDS,
   }: Props = $props();
 
   // Filled in by `bind:this` in the markup below once the <canvas> exists.
@@ -55,11 +58,10 @@
 
     // Some people turn on "reduce motion" in their OS settings: we then show a still frame.
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const view: View = { width: 0, height: 0, radius: 0, tiltX: 0, tiltY: 0 };
-    const target = { tiltX: 0, tiltY: 0 }; // where the pointer wants the tilt to go
+    const view: View = { width: 0, height: 0, radius: 0 };
 
     function render(t: number): void {
-      const frame = project(network, t, view);
+      const frame = project(network, t, view, turnSeconds);
       drawFrame(ctx, network, activity, frame, view, t);
     }
 
@@ -90,10 +92,6 @@
       const t = ms / 1000;
       const dt = Math.min(0.05, t - last || 0); // seconds since the last frame (capped)
       last = t;
-      // Ease the tilt towards the pointer instead of jumping: move a fraction each frame.
-      const ease = Math.min(1, dt * 2.5);
-      view.tiltX += (target.tiltX - view.tiltX) * ease;
-      view.tiltY += (target.tiltY - view.tiltY) * ease;
       if (t - lastSpark > sparkInterval) {
         lastSpark = t;
         activity.spark(t);
@@ -113,21 +111,12 @@
       }
     }
 
-    // Map the pointer position (0..width) to a small tilt angle around the centre.
-    function onPointerMove(e: PointerEvent): void {
-      target.tiltY = (e.clientX / view.width - 0.5) * 0.6;
-      target.tiltX = (e.clientY / view.height - 0.5) * 0.4;
-    }
-
     // Pause when the tab is hidden: no point drawing what nobody sees.
     function onVisibilityChange(): void {
       setRunning(!document.hidden && !reduceMotion);
     }
 
-    // Only follow the pointer on devices with a precise one (mouse, trackpad), not touch.
-    const finePointer = window.matchMedia("(pointer: fine)").matches;
     window.addEventListener("resize", resize);
-    if (finePointer) window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     resize();
@@ -139,7 +128,6 @@
     return () => {
       setRunning(false);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   });
