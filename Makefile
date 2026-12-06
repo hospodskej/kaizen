@@ -48,7 +48,7 @@ check-firmware: ## Run firmware unit tests on this computer (needs PlatformIO)
 
 # --- Security ------------------------------------------------------------------------------
 audit: ## Check every dependency for known vulnerabilities (needs internet)
-	cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+	cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 	cd web && npm audit --audit-level=moderate
 	cd ml && uv export --frozen --no-hashes --no-emit-project --format requirements-txt > .audit-requirements.txt && \
 		uvx pip-audit@2.9.0 --requirement .audit-requirements.txt --no-deps --disable-pip; \
