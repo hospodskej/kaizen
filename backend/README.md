@@ -24,6 +24,7 @@ kaizen-backend healthcheck           # exit 0 if the running server answers (Doc
 ```
 cmd/kaizen-backend/main.go   entry point: config → wiring → run, graceful shutdown
 internal/                    private packages (Go forbids importing them from outside)
+  commands/                  what the web app's command line can do (help, status...)
   config/                    environment variables → Config
   healthcheck/               the `healthcheck` command: probe the running server
   httpapi/                   routes, handlers, middleware
@@ -32,5 +33,10 @@ internal/                    private packages (Go forbids importing them from ou
 ```
 
 New features get their own package under `internal/` (e.g. `internal/tasks`), with the
-HTTP handler in `httpapi` staying thin. No third-party dependencies so far: add one only
+HTTP handler in `httpapi` staying thin. `internal/commands` is the worked example: the
+contract in `api/http/backend.yaml`, the logic in `commands/`, a short handler in
+`httpapi/commands.go`, and tests for both.
+
+To add a command to the command line, add one `r.add(...)` line in
+`commands.NewRunner` and a test; `help` lists it automatically. No third-party dependencies so far: add one only
 when the standard library genuinely isn't enough.

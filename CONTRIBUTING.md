@@ -14,16 +14,10 @@ before changing structure.
 
 ## Who writes what
 
-The owner is learning by building: **they write `backend/`, `ml/` and `firmware/`
-themselves**, and they design the HTTP and MQTT contracts in `api/`.
-
-- Other contributions are limited to `web/` (the frontend and all visuals) and to tooling,
-  Docker and docs.
-- In the owner's parts, only explain, review or point out bugs. Don't write or change their
-  code unless they ask for that specific change.
-- When the frontend needs data the backend doesn't serve yet, propose the endpoint as an
-  `api/http/backend.yaml` change for the owner to accept and implement. Meanwhile, build
-  the UI against the contract with fake data in tests.
+Every part (`web/`, `backend/`, `ml/`, `firmware/`, `api/`) may be written for the owner,
+who is learning these languages by reading the code. So the comments are part of the
+deliverable: explain *why* things are done, and name each language concept briefly the
+first time it appears in a file (see "Comments teach" below).
 
 ## Rules
 

@@ -7,6 +7,8 @@ package httpapi
 import (
 	"context"
 	"net/http"
+
+	"github.com/hospodskej/kaizen/backend/internal/commands"
 )
 
 // MLHealthChecker is an *interface*: any type with a matching Health method satisfies it
@@ -29,12 +31,17 @@ type Deps struct {
 func NewHandler(d Deps) http.Handler {
 	mux := http.NewServeMux()
 
+	// The command line's commands. d.ML satisfies commands.MLHealthChecker too: both
+	// interfaces ask for the same Health method, and that's all Go checks.
+	runner := commands.NewRunner(d.Version, d.ML)
+
 	// Since Go 1.22 patterns can include the HTTP method: "GET /path".
 	mux.HandleFunc("GET /api/v1/health", healthHandler(d))
+	mux.HandleFunc("POST /api/v1/commands", commandsHandler(runner))
 
 	// Unknown /api/ paths get a JSON 404 instead of falling through to the web app.
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+		writeError(w, http.StatusNotFound, "not found")
 	})
 
 	if d.WebDir != "" {

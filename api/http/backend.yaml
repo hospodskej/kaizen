@@ -18,8 +18,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /commands:
+    post:
+      summary: Run one line typed into the web app's command line.
+      description: >
+        The backend decides what each command does. Unknown commands are not an HTTP
+        error: they answer 200 with kind "error" and a line explaining it, since the
+        request itself was fine.
+      operationId: runCommand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommandRequest"
+      responses:
+        "200":
+          description: The command ran (or was not recognised); show its lines.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandReply"
+        "400":
+          description: The body is not valid JSON, has unknown fields, or the input is blank or too long.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request's Content-Type is not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
+    CommandRequest:
+      type: object
+      required: [input]
+      additionalProperties: false
+      properties:
+        input:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: The line exactly as typed. Case and surrounding spaces are ignored.
+          example: status
+    CommandReply:
+      type: object
+      required: [kind, lines]
+      properties:
+        kind:
+          type: string
+          enum: [output, error]
+          description: "output for normal answers, error for problems (shown in a warning colour)."
+        lines:
+          type: array
+          items:
+            type: string
+          description: Lines of text to show, in order. May be empty.
+          example: ["backend ok · version 0.1.0 · ml ok"]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: What went wrong, for a person to read.
+          example: not found
     Health:
       type: object
       required: [status, service, version, dependencies]

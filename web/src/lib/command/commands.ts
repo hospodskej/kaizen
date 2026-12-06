@@ -1,12 +1,15 @@
-// commands.ts: what each command typed into the command line does.
+// commands.ts: decides where each line typed into the command line is handled.
 //
-// Like the other logic modules, this has no Svelte or DOM code. Anything that reaches the
-// outside world (the backend) comes in as a parameter ("dependency injection"), so tests
-// can pass a fake backend and check the replies.
+// Most commands run on the backend (POST /api/v1/commands, see api/http/backend.yaml):
+// that's where the system's knowledge lives. Only commands that are purely about this
+// screen, like `clear`, run here in the browser.
+//
+// Like the other logic modules, this has no Svelte or DOM code. The backend comes in as
+// a parameter ("dependency injection"), so tests can pass a fake one and check replies.
 
-import { ApiError, type Health } from "../api/client";
+import { ApiError, type CommandReply } from "../api/client";
 
-/** What a command answers: lines of text to show, and how to show them. */
+/** What to show for a command: lines of text, and how to show them. */
 export interface Reply {
   lines: string[];
   /** "error" lines are shown in a warning colour. */
@@ -17,75 +20,57 @@ export interface Reply {
 
 /** Everything commands need from outside. */
 export interface CommandDeps {
-  getHealth: () => Promise<Health>;
+  sendCommand: (input: string) => Promise<CommandReply>;
 }
 
-interface Command {
+interface LocalCommand {
   /** One line for `help`. */
   description: string;
-  /** May return a Reply directly or a Promise of one (for commands that wait). */
-  run: (deps: CommandDeps) => Reply | Promise<Reply>;
+  run: () => Reply;
 }
 
-// A *Record* maps keys to values: here, command names to commands. Adding a command is
-// adding an entry; `help` lists them automatically.
-const COMMANDS: Record<string, Command> = {
-  help: {
-    description: "list the commands",
-    run: () => ({ kind: "output", lines: helpLines() }),
-  },
-  status: {
-    description: "check the backend and the services behind it",
-    run: async ({ getHealth }) => {
-      // try/catch: if anything inside `try` throws an error, `catch` handles it instead of
-      // the error reaching the page.
-      try {
-        return { kind: "output", lines: [formatHealth(await getHealth())] };
-      } catch (error) {
-        return { kind: "error", lines: [describeError(error)] };
-      }
-    },
-  },
+// Commands handled in the browser. A *Record* maps keys to values: names to commands.
+const LOCAL: Record<string, LocalCommand> = {
   clear: {
     description: "clear this output",
     run: () => ({ kind: "output", lines: [], clear: true }),
   },
 };
 
-function helpLines(): string[] {
+/** The `help` lines for the local commands, in the same format as the backend's. */
+function localHelp(): string[] {
   // Object.entries turns { a: 1 } into [["a", 1]]; padEnd lines the descriptions up.
-  return Object.entries(COMMANDS).map(([name, cmd]) => `${name.padEnd(8)}${cmd.description}`);
-}
-
-/** One line summarising the backend's health, e.g. "backend ok · version 0.1.0 · ml ok". */
-export function formatHealth(health: Health): string {
-  const parts = [`backend ${health.status}`, `version ${health.version}`];
-  for (const [name, state] of Object.entries(health.dependencies)) parts.push(`${name} ${state}`);
-  return parts.join(" · ");
+  return Object.entries(LOCAL).map(([name, cmd]) => `${name.padEnd(8)}${cmd.description}`);
 }
 
 function describeError(error: unknown): string {
   // `instanceof` checks what kind of error it is. ApiError = the backend answered with an
-  // error status; anything else usually means it couldn't be reached at all.
-  if (error instanceof ApiError) {
-    return `backend answered HTTP ${error.status}. Is it running?`;
-  }
+  // error status (its message says why); anything else means it couldn't be reached.
+  if (error instanceof ApiError) return `backend error (HTTP ${error.status}): ${error.message}`;
   return "backend unreachable. Is it running?";
 }
 
 /**
  * Run one line typed by the user. Command names ignore case and surrounding spaces.
- * Always resolves to a Reply, even for unknown commands or failures, so the caller only
- * ever has to display it.
+ * Always resolves to a Reply, even when the backend fails, so the caller only displays.
  */
 export async function runCommand(input: string, deps: CommandDeps): Promise<Reply> {
   const name = input.trim().toLowerCase();
   if (name === "") return { kind: "output", lines: [] };
+
   // Object.hasOwn makes sure `name` is one of ours, not a built-in property such as
   // "toString" that every object has.
-  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
-  if (!command) {
-    return { kind: "error", lines: [`unknown command "${input.trim()}". Type help.`] };
+  const local = Object.hasOwn(LOCAL, name) ? LOCAL[name] : undefined;
+  if (local) return local.run();
+
+  // try/catch: if anything inside `try` throws, `catch` handles it instead of the error
+  // reaching the page.
+  try {
+    const reply = await deps.sendCommand(input.trim());
+    // The backend only knows its own commands; add the browser's to its help.
+    const lines = name === "help" ? [...reply.lines, ...localHelp()] : reply.lines;
+    return { kind: reply.kind, lines };
+  } catch (error) {
+    return { kind: "error", lines: [describeError(error)] };
   }
-  return command.run(deps);
 }

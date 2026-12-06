@@ -21,10 +21,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one line typed into the web app's command line.
+         * @description The backend decides what each command does. Unknown commands are not an HTTP error: they answer 200 with kind "error" and a line explaining it, since the request itself was fine.
+         */
+        post: operations["runCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CommandRequest: {
+            /**
+             * @description The line exactly as typed. Case and surrounding spaces are ignored.
+             * @example status
+             */
+            input: string;
+        };
+        CommandReply: {
+            /**
+             * @description output for normal answers, error for problems (shown in a warning colour).
+             * @enum {string}
+             */
+            kind: "output" | "error";
+            /**
+             * @description Lines of text to show, in order. May be empty.
+             * @example [
+             *       "backend ok · version 0.1.0 · ml ok"
+             *     ]
+             */
+            lines: string[];
+        };
+        Error: {
+            /**
+             * @description What went wrong, for a person to read.
+             * @example not found
+             */
+            error: string;
+        };
         Health: {
             /**
              * @description ok when every dependency is reachable, otherwise degraded.
@@ -70,6 +118,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    runCommand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandRequest"];
+            };
+        };
+        responses: {
+            /** @description The command ran (or was not recognised); show its lines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandReply"];
+                };
+            };
+            /** @description The body is not valid JSON, has unknown fields, or the input is blank or too long. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request's Content-Type is not application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

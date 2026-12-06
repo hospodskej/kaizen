@@ -1,69 +1,72 @@
 // commands.test.ts: unit tests for commands.ts, run with `npm test`.
 import { describe, expect, it } from "vitest";
-import { ApiError, type Health } from "../api/client";
-import { type CommandDeps, formatHealth, runCommand } from "./commands";
+import { ApiError, type CommandReply } from "../api/client";
+import { type CommandDeps, runCommand } from "./commands";
 
-const healthy: Health = {
-  status: "ok",
-  service: "backend",
-  version: "0.1.0",
-  dependencies: { ml: "ok" },
-};
-
-/** A fake backend that answers `health`, or fails with `error`. */
-function deps(health: Health | Error): CommandDeps {
+/**
+ * A fake backend: records what was sent and answers with `reply`, or fails with `error`.
+ * `sent` is filled in as commands arrive, so tests can check what reached the backend.
+ */
+function fakeBackend(answer: CommandReply | Error): CommandDeps & { sent: string[] } {
+  const sent: string[] = [];
   return {
-    getHealth: () => (health instanceof Error ? Promise.reject(health) : Promise.resolve(health)),
+    sent,
+    sendCommand: (input) => {
+      sent.push(input);
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
   };
 }
 
 describe("runCommand", () => {
-  it("lists every command for help", async () => {
-    const reply = await runCommand("help", deps(healthy));
-    expect(reply.kind).toBe("output");
-    const text = reply.lines.join("\n");
-    for (const name of ["help", "status", "clear"]) expect(text).toContain(name);
-  });
-
-  it("ignores case and surrounding spaces", async () => {
-    expect((await runCommand("  HELP ", deps(healthy))).kind).toBe("output");
-  });
-
-  it("reports the backend's health for status", async () => {
-    const reply = await runCommand("status", deps(healthy));
+  it("sends commands to the backend and shows its reply", async () => {
+    const backend = fakeBackend({ kind: "output", lines: ["backend ok · version 0.1.0 · ml ok"] });
+    const reply = await runCommand("  status ", backend);
+    expect(backend.sent).toEqual(["status"]); // trimmed before sending
     expect(reply).toEqual({ kind: "output", lines: ["backend ok · version 0.1.0 · ml ok"] });
   });
 
+  it("passes the backend's errors through, e.g. unknown commands", async () => {
+    const backend = fakeBackend({ kind: "error", lines: ['unknown command "fly". Type help.'] });
+    expect((await runCommand("fly", backend)).kind).toBe("error");
+  });
+
+  it("adds the browser's own commands to the backend's help", async () => {
+    const backend = fakeBackend({ kind: "output", lines: ["help    list the commands"] });
+    const reply = await runCommand("HELP", backend);
+    expect(reply.lines[0]).toBe("help    list the commands");
+    expect(reply.lines.join("\n")).toContain("clear");
+  });
+
+  it("handles clear in the browser, without the backend", async () => {
+    const backend = fakeBackend({ kind: "output", lines: [] });
+    expect((await runCommand("clear", backend)).clear).toBe(true);
+    expect(backend.sent).toEqual([]);
+  });
+
   it("explains when the backend can't be reached", async () => {
-    const down = await runCommand("status", deps(new TypeError("fetch failed")));
-    expect(down.kind).toBe("error");
-    expect(down.lines[0]).toContain("unreachable");
-
-    const failing = await runCommand("status", deps(new ApiError(502, "bad gateway")));
-    expect(failing.kind).toBe("error");
-    expect(failing.lines[0]).toContain("502");
+    const reply = await runCommand("status", fakeBackend(new TypeError("fetch failed")));
+    expect(reply.kind).toBe("error");
+    expect(reply.lines[0]).toContain("unreachable");
   });
 
-  it("asks to clear the output for clear", async () => {
-    expect((await runCommand("clear", deps(healthy))).clear).toBe(true);
+  it("shows the backend's reason for an error status", async () => {
+    const reply = await runCommand("status", fakeBackend(new ApiError(400, "input must not be blank")));
+    expect(reply).toEqual({
+      kind: "error",
+      lines: ["backend error (HTTP 400): input must not be blank"],
+    });
   });
 
-  it("rejects unknown commands, including built-in object properties", async () => {
-    for (const input of ["launch", "toString", "constructor"]) {
-      const reply = await runCommand(input, deps(healthy));
-      expect(reply.kind).toBe("error");
-      expect(reply.lines[0]).toContain(`"${input}"`);
-    }
+  it("doesn't treat built-in object properties as local commands", async () => {
+    const backend = fakeBackend({ kind: "error", lines: ["unknown"] });
+    await runCommand("toString", backend);
+    expect(backend.sent).toEqual(["toString"]); // went to the backend, not run locally
   });
 
-  it("answers nothing for an empty line", async () => {
-    expect((await runCommand("   ", deps(healthy))).lines).toEqual([]);
-  });
-});
-
-describe("formatHealth", () => {
-  it("lists degraded dependencies", () => {
-    const degraded: Health = { ...healthy, status: "degraded", dependencies: { ml: "unreachable" } };
-    expect(formatHealth(degraded)).toBe("backend degraded · version 0.1.0 · ml unreachable");
+  it("answers nothing for an empty line, without calling the backend", async () => {
+    const backend = fakeBackend({ kind: "output", lines: [] });
+    expect((await runCommand("   ", backend)).lines).toEqual([]);
+    expect(backend.sent).toEqual([]);
   });
 });

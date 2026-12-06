@@ -1,13 +1,14 @@
 <!--
   CommandLine.svelte: a terminal-style prompt with its recent output above it.
 
-  This file only wires things together: it keeps what's on screen and handles keys. What
-  each command does lives in commands.ts; the Up/Down history in history.ts.
+  This file only wires things together: it keeps what's on screen and handles keys. Which
+  commands run where lives in commands.ts (most run on the backend); the Up/Down history
+  in history.ts.
   Usage: <CommandLine onsubmit={(command) => ...} />
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { getHealth } from "../api/client";
+  import { sendCommand } from "../api/client";
   import { runCommand } from "./commands";
   import { CommandHistory } from "./history";
 
@@ -59,7 +60,7 @@
     // try/catch: if anything inside `try` throws, `catch` handles it, so one broken command
     // can't stop the ones queued after it.
     try {
-      const reply = await runCommand(command, { getHealth: () => getHealth() });
+      const reply = await runCommand(command, { sendCommand: (input) => sendCommand(input) });
       if (reply.clear) lines = [];
       show(reply.kind, reply.lines);
     } catch {
