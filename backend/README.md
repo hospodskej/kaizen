@@ -8,6 +8,7 @@ go run ./cmd/kaizen-backend          # http://127.0.0.1:8080
 go test ./...                        # tests
 go vet ./... && gofmt -l .           # static checks (gofmt -w . to fix formatting)
 go build -o bin/kaizen-backend ./cmd/kaizen-backend
+kaizen-backend healthcheck           # exit 0 if the running server answers (Docker uses it)
 ```
 
 ## Configuration (environment variables)
@@ -24,6 +25,7 @@ go build -o bin/kaizen-backend ./cmd/kaizen-backend
 cmd/kaizen-backend/main.go   entry point: config → wiring → run, graceful shutdown
 internal/                    private packages (Go forbids importing them from outside)
   config/                    environment variables → Config
+  healthcheck/               the `healthcheck` command: probe the running server
   httpapi/                   routes, handlers, middleware
   mlclient/                  calls to the Python ML service
   version/                   build version (set at build time)

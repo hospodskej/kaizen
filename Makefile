@@ -5,7 +5,7 @@
 PIO ?= pio
 
 .PHONY: help setup api dev-web dev-backend dev-ml check check-web check-backend check-ml \
-        check-firmware build fw-build fw-flash fw-monitor up down
+        check-firmware build fw-build fw-flash fw-monitor up down ps logs
 
 help: ## List the available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -60,9 +60,21 @@ fw-flash: ## Build and flash the ESP32 over USB
 fw-monitor: ## Watch the ESP32's serial output
 	cd firmware && $(PIO) device monitor
 
-# --- Everything in Docker ------------------------------------------------------------------
-up: ## Start backend + ml + mqtt in Docker
-	docker compose -f deploy/compose.yaml up -d --build
+# --- Everything in Docker (see deploy/README.md) ------------------------------------------
+COMPOSE = docker compose -f deploy/compose.yaml
+# The version baked into the backend image: the current git commit, plus "-dirty" when
+# there are uncommitted changes. ?= lets you override it: make up KAIZEN_VERSION=1.0.0
+KAIZEN_VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
-down: ## Stop the Docker stack
-	docker compose -f deploy/compose.yaml down
+up: ## Build and start backend + ml + mqtt in Docker, wait until healthy
+	KAIZEN_VERSION=$(KAIZEN_VERSION) $(COMPOSE) up -d --build --wait
+	@echo "Kaizen is up: http://$$($(COMPOSE) port backend 8080)  (make ps, make logs, make down)"
+
+down: ## Stop the Docker stack (data volumes are kept)
+	$(COMPOSE) down
+
+ps: ## Show the Docker services and their health
+	$(COMPOSE) ps
+
+logs: ## Follow the Docker services' logs (Ctrl+C to stop following)
+	$(COMPOSE) logs -f --tail=100

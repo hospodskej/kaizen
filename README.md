@@ -55,8 +55,14 @@ Run every check and test (do this before each commit):
 make check
 ```
 
-`make help` lists all commands. To run the server side in Docker instead:
-`make up` (then http://127.0.0.1:8080).
+`make help` lists all commands.
+
+## Docker
+
+To run everything isolated in containers (no Node, Go or Python needed on the machine),
+use `make up`, then open http://127.0.0.1:8080. The same setup moves to a server
+unchanged. Installation, backups and moving to a server are covered in
+**[deploy/README.md](deploy/README.md)**.
 
 ## VS Code
 

@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -15,12 +16,24 @@ import (
 	"time"
 
 	"github.com/hospodskej/kaizen/backend/internal/config"
+	"github.com/hospodskej/kaizen/backend/internal/healthcheck"
 	"github.com/hospodskej/kaizen/backend/internal/httpapi"
 	"github.com/hospodskej/kaizen/backend/internal/mlclient"
 	"github.com/hospodskej/kaizen/backend/internal/version"
 )
 
 func main() {
+	// os.Args holds the command line: os.Args[0] is the program, the rest are arguments.
+	// "kaizen-backend healthcheck" is how Docker asks whether the server is up (see
+	// internal/healthcheck for why the binary checks itself).
+	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
+		if err := checkHealth(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	// slog is Go's structured logger: key/value pairs instead of free text.
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
@@ -82,4 +95,19 @@ func run(logger *slog.Logger) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx) // stop accepting, let in-flight requests finish
+}
+
+// checkHealth probes the running server's health endpoint, at the address it listens on.
+func checkHealth() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	url, err := healthcheck.URLFor(cfg.Addr)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return healthcheck.Probe(ctx, http.DefaultClient, url)
 }
