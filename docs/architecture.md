@@ -32,7 +32,7 @@ best suited to its job. They talk only through written contracts in `api/`.
 | `ml/` | Python | AI and ML: models, predictions, analysis, LLM calls (later). Stateless; asks nothing of anyone. | nobody (it only answers the backend) |
 | `firmware/` | C/C++ (ESP32) | Sensors and actuators. Publishes readings, obeys commands. | broker (MQTT) |
 | `api/` | YAML / JSON Schema | The contracts between the parts. | — |
-| `deploy/` | Docker Compose | Runs backend + ml + broker together. | — |
+| `deploy/` | Docker Compose | Runs backend + ml + broker together, identically on a laptop or a server ([deploy/README.md](../deploy/README.md)). | — |
 
 ## Rules
 

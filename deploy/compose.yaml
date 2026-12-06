@@ -1,46 +1,91 @@
-# Runs the whole server side with one command (from the repository root):
-#   docker compose -f deploy/compose.yaml up -d --build
+# The whole server side in Docker: the same files run on your laptop and on a server.
+# Only deploy/.env differs between machines (copy .env.example; every value has a default).
 #
-# Only the backend is reachable from your machine (and only on 127.0.0.1). The ML service
-# is internal: other containers can reach it, nothing outside can.
+#   make up      build the images and start everything (waits until all are healthy)
+#   make ps      what's running, and whether it's healthy
+#   make logs    follow the logs (Ctrl+C stops following, not the services)
+#   make down    stop everything (data in volumes is kept)
+#
+# Only the backend is reachable from outside, by default only from this computer. The ML
+# service is internal: other containers can reach it, nothing outside can.
 name: kaizen
+
+# Keys starting with x- are ignored by Compose; they hold shared settings. "&hardening"
+# is a YAML *anchor* (a named block), and "<<: *hardening" below copies it into a service.
+x-hardening: &hardening
+  restart: unless-stopped # come back after crashes and reboots, until `make down`
+  read_only: true # the container can't modify its own files...
+  cap_drop: [ALL] # ...has none of root's special powers...
+  security_opt: ["no-new-privileges:true"] # ...and can never gain them
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" } # at most 30 MB of logs per service
 
 services:
   backend:
+    <<: *hardening
     build:
-      context: ..
+      context: .. # the repository root: the image needs both web/ and backend/
       dockerfile: backend/Dockerfile
+      args:
+        VERSION: ${KAIZEN_VERSION:-dev} # ${NAME:-default}: from the environment or .env
+    image: kaizen-backend
     ports:
-      - "127.0.0.1:8080:8080" # host:container, loopback only
+      # host-address:host-port:container-port. 127.0.0.1 = reachable from this computer only.
+      - "${KAIZEN_BIND:-127.0.0.1}:${KAIZEN_PORT:-8080}:8080"
     environment:
       KAIZEN_ML_URL: http://ml:8001 # containers find each other by service name
-    depends_on:
-      - ml
-    restart: unless-stopped
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    depends_on: [ml]
+    healthcheck:
+      # The image has no shell or curl, so the backend binary checks itself.
+      test: ["CMD", "/kaizen-backend", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s # failures in the first 15 s don't count...
+      start_interval: 1s # ...and are retried every second, so startup is detected fast
 
   ml:
+    <<: *hardening
     build: ../ml
-    expose:
-      - "8001" # visible to other containers only, not published to the host
-    restart: unless-stopped
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    image: kaizen-ml
+    expose: ["8001"] # other containers only, not published to the host
+    tmpfs: [/tmp] # Python needs a writable /tmp; it lives in memory, wiped on restart
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
 
   mqtt:
     # The message broker devices will publish to. Nothing uses it yet; it's here so the
     # topology is real from day one.
+    <<: *hardening
     image: eclipse-mosquitto:2.0.20
+    user: "1883:1883" # the image's unprivileged "mosquitto" user, never root
     ports:
-      - "127.0.0.1:1883:1883" # loopback only until device authentication exists
+      # Loopback only, whatever KAIZEN_BIND says, until devices have passwords and TLS
+      # (see mosquitto/mosquitto.conf).
+      - "127.0.0.1:1883:1883"
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mqtt-data:/mosquitto/data
-    restart: unless-stopped
+    healthcheck:
+      # Subscribe to a topic the broker always has, wait for one message (-C 1), give up
+      # after 3 s (-W 3). "$$" is an escaped "$": Compose would otherwise read $SYS as a
+      # variable.
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/version", "-C", "1", "-W", "3"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      start_interval: 1s
 
+# Named volumes: Docker-managed storage that survives `make down` and image rebuilds.
+# All persistent data lives here (and only here), which is what makes moving and backing
+# up easy. See deploy/README.md.
 volumes:
   mqtt-data:

@@ -1,0 +1,10 @@
+# What Docker must NOT send when building the ML image (the build starts in ml/).
+# See ../.dockerignore for why this matters.
+
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env
+*.local
+tests

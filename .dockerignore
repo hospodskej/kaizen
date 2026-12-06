@@ -1,0 +1,34 @@
+# What Docker must NOT send to a build that starts from the repository root
+# (backend/Dockerfile does). Same idea as .gitignore, but for image builds.
+#
+# Why it matters:
+# - Speed: without it every build uploads node_modules, .venv and firmware builds
+#   (150 MB+) to Docker, only to ignore them.
+# - Safety: anything sent could end up inside an image. Secrets (.env) must never.
+# - Correctness: the image must be built from source, never from your local build output.
+
+# Version control and editor files
+.git
+.github
+**/.DS_Store
+*.code-workspace
+
+# Secrets and local settings
+**/.env
+**/*.local
+
+# Dependencies and build output: the Dockerfile recreates them inside the image
+**/node_modules
+web/dist
+backend/bin
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+firmware/.pio
+
+# Parts the backend image doesn't use
+ml
+firmware
+deploy
+docs
