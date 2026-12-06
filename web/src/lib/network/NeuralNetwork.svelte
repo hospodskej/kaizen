@@ -7,6 +7,7 @@
     activity.ts  signals and cascades
     renderer.ts  draws a frame
   Usage: <NeuralNetwork /> or with options, e.g. <NeuralNetwork nodeCount={250} />.
+  It fills whatever box its parent gives it, and redraws when that box changes size.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -40,6 +41,20 @@
   // Filled in by `bind:this` in the markup below once the <canvas> exists.
   let canvas: HTMLCanvasElement;
 
+  // Set once the animation starts (in onMount). `| undefined` because it doesn't exist yet
+  // when the component is created.
+  let activity: Activity | undefined;
+
+  /**
+   * Fire a burst of signals from random nodes, e.g. as a reaction to a command. An
+   * exported function can be called by the parent through `bind:this`.
+   */
+  export function burst(count = 8): void {
+    // performance.now() runs on the same clock as the animation loop's timestamps.
+    const now = performance.now() / 1000;
+    for (let i = 0; i < count; i++) activity?.spark(now); // ?. = skip if undefined
+  }
+
   // onMount runs once, after the component is on the page (the canvas exists by then).
   // The function it returns runs when the component is removed: that's where we clean up.
   onMount(() => {
@@ -48,13 +63,16 @@
     const ctx: CanvasRenderingContext2D = context;
 
     const network = createNetwork({ nodeCount, linksPerNode, seed });
-    const activity = new Activity(network, {
+    // `live` and `activity` are the same object. Inside onMount we use the local `live`,
+    // which TypeScript knows is always set; `activity` is for burst(), called from outside.
+    const live = new Activity(network, {
       signalSeconds: 0.85,
       cascadeChance,
       maxSignals: 90,
       chargeDecay: 1.6,
       random: Math.random, // live randomness on screen; tests use a seeded one
     });
+    activity = live;
 
     // Some people turn on "reduce motion" in their OS settings: we then show a still frame.
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -62,20 +80,19 @@
 
     function render(t: number): void {
       project(network, t, view, turnSeconds); // fills in each node's screen position
-      drawFrame(ctx, network, activity, view, t);
+      drawFrame(ctx, network, live, view, t);
     }
 
-    // Size the canvas to the window. On high-density ("retina") screens one CSS pixel is
-    // several real pixels (devicePixelRatio): we draw at that resolution so it stays sharp.
+    // Match the canvas's pixels to its size on the page (CSS makes it fill its parent). On
+    // high-density ("retina") screens one CSS pixel is several real pixels
+    // (devicePixelRatio): we draw at that resolution so it stays sharp.
     function resize(): void {
       const dpr = Math.min(window.devicePixelRatio || 1, 2); // cap at 2x to save battery
-      view.width = window.innerWidth;
-      view.height = window.innerHeight;
+      view.width = canvas.clientWidth;
+      view.height = canvas.clientHeight;
       view.radius = Math.min(view.width, view.height) * 0.38;
       canvas.width = Math.round(view.width * dpr);
       canvas.height = Math.round(view.height * dpr);
-      canvas.style.width = `${view.width}px`;
-      canvas.style.height = `${view.height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels from here on
       if (reduceMotion) render(4);
     }
@@ -94,9 +111,9 @@
       last = t;
       if (t - lastSpark > sparkInterval) {
         lastSpark = t;
-        activity.spark(t);
+        live.spark(t);
       }
-      activity.step(t, dt);
+      live.step(t, dt);
       render(t);
       frameId = requestAnimationFrame(loop);
     }
@@ -116,7 +133,10 @@
       setRunning(!document.hidden && !reduceMotion);
     }
 
-    window.addEventListener("resize", resize);
+    // A ResizeObserver calls `resize` whenever the canvas's box changes size: when the
+    // window resizes, but also when the layout around it changes (e.g. a phone keyboard).
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     resize();
@@ -127,7 +147,8 @@
     // component disappears (a memory leak).
     return () => {
       setRunning(false);
-      window.removeEventListener("resize", resize);
+      observer.disconnect();
+      activity = undefined;
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   });
@@ -140,5 +161,7 @@
   /* Styles in a component are *scoped*: this rule only affects this component's canvas. */
   canvas {
     display: block; /* removes the small gap below inline elements */
+    width: 100%;
+    height: 100%;
   }
 </style>

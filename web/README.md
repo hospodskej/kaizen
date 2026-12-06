@@ -28,7 +28,14 @@ src/
       renderer.ts         canvas drawing
       random.ts           seeded random numbers
       NeuralNetwork.svelte  wires canvas, loop and browser events
+    command/              the command line under the network
+      commands.ts         what each command does (pure logic, backend passed in)
+      history.ts          Up/Down command history (pure logic)
+      CommandLine.svelte  the prompt, its output and the keyboard
 ```
+
+To add a command, add an entry to `COMMANDS` in `commands.ts` (and a test): `help` lists
+it automatically.
 
 New features get their own folder under `src/lib/`. Keep logic in `.ts` modules with
 tests; keep `.svelte` components about wiring and display.

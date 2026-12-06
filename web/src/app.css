@@ -2,10 +2,11 @@
    file and only apply to that component. */
 
 html,
-body {
+body,
+#app {
   margin: 0;
   height: 100%;
-  overflow: hidden; /* the canvas fills the screen; no scrollbars */
+  overflow: hidden; /* the page fills the screen exactly; no scrollbars */
 }
 
 body {

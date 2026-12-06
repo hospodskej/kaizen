@@ -1,0 +1,213 @@
+<!--
+  CommandLine.svelte: a terminal-style prompt with its recent output above it.
+
+  This file only wires things together: it keeps what's on screen and handles keys. What
+  each command does lives in commands.ts; the Up/Down history in history.ts.
+  Usage: <CommandLine onsubmit={(command) => ...} />
+-->
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import { getHealth } from "../api/client";
+  import { runCommand } from "./commands";
+  import { CommandHistory } from "./history";
+
+  interface Props {
+    /** Called with each command as it's submitted (before it has finished running). */
+    onsubmit?: (command: string) => void;
+  }
+  let { onsubmit }: Props = $props();
+
+  interface Line {
+    id: number; // a stable key, so Svelte knows which line is which when the list changes
+    kind: "input" | "output" | "error";
+    text: string;
+  }
+
+  const MAX_LINES = 50; // older lines are forgotten
+
+  // $state(...) is the Svelte 5 rune for reactive values: when they change, the parts of
+  // the page that use them update automatically.
+  let lines: Line[] = $state([]);
+  let value = $state("");
+  let input: HTMLInputElement;
+  let nextId = 0;
+  const history = new CommandHistory();
+
+  function show(kind: Line["kind"], texts: string[]): void {
+    const added = texts.map((text) => ({ id: nextId++, kind, text }));
+    // [...a, ...b] (*spread*) builds a new array from both; slice(-n) keeps the last n.
+    lines = [...lines, ...added].slice(-MAX_LINES);
+  }
+
+  // Commands run one after another, in the order typed, even if one has to wait for the
+  // backend. `queue` is a Promise for "everything submitted so far has finished"; each new
+  // command is chained onto it with .then().
+  let queue: Promise<void> = Promise.resolve();
+
+  function submit(event: SubmitEvent): void {
+    event.preventDefault(); // stop the browser's default: reloading the page
+    const command = value.trim();
+    if (command === "") return;
+    value = "";
+    history.add(command);
+    onsubmit?.(command); // ?.() calls it only if the parent passed one
+    queue = queue.then(() => execute(command));
+  }
+
+  async function execute(command: string): Promise<void> {
+    show("input", [command]);
+    // try/catch: if anything inside `try` throws, `catch` handles it, so one broken command
+    // can't stop the ones queued after it.
+    try {
+      const reply = await runCommand(command, { getHealth: () => getHealth() });
+      if (reply.clear) lines = [];
+      show(reply.kind, reply.lines);
+    } catch {
+      show("error", ["something went wrong running that command"]);
+    }
+  }
+
+  // Up/Down browse the history, Escape clears the line.
+  async function onKeydown(event: KeyboardEvent): Promise<void> {
+    if (event.key === "ArrowUp") value = history.previous(value);
+    else if (event.key === "ArrowDown") value = history.next();
+    else if (event.key === "Escape") value = "";
+    else return;
+    event.preventDefault(); // otherwise Up/Down also move the caret
+    await tick(); // wait for Svelte to put the new text into the input...
+    input.setSelectionRange(value.length, value.length); // ...then put the caret at the end
+  }
+
+  // Typing anywhere on the page goes to the command line, like a terminal.
+  function onWindowKeydown(event: KeyboardEvent): void {
+    const typing = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+    // Focusing during keydown makes the browser deliver this key press to the input.
+    if (typing && document.activeElement !== input) input.focus();
+  }
+
+  onMount(() => {
+    // Focus right away on computers, but not on touch screens, where focusing would pop
+    // up the on-screen keyboard over the page.
+    if (window.matchMedia("(pointer: fine)").matches) input.focus();
+  });
+</script>
+
+<!-- <svelte:window> attaches event listeners to the browser window, removed automatically
+     when the component goes away. -->
+<svelte:window onkeydown={onWindowKeydown} />
+
+<section class="command">
+  <!-- role="log" + aria-live: screen readers announce new lines as they appear. -->
+  <div class="output" role="log" aria-live="polite">
+    <!-- {#each list as item (key)} repeats the markup per item; the key tracks identity. -->
+    {#each lines as line (line.id)}
+      <p class={line.kind}>{line.kind === "input" ? `› ${line.text}` : line.text}</p>
+    {/each}
+  </div>
+
+  <form onsubmit={submit}>
+    <span class="prompt" aria-hidden="true">›</span>
+    <!-- A label for screen readers; it's hidden visually (see .sr-only). -->
+    <label for="command-input" class="sr-only">Command</label>
+    <!-- bind:value keeps `value` and the input's text in sync, both ways. The other
+         attributes stop phones from capitalising, correcting or suggesting commands. -->
+    <input
+      id="command-input"
+      bind:this={input}
+      bind:value
+      onkeydown={onKeydown}
+      placeholder="type help"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="send"
+    />
+  </form>
+</section>
+
+<style>
+  .command {
+    /* min(): as wide as 560px, but never wider than the screen minus 16px each side. */
+    width: min(560px, calc(100% - 32px));
+    margin: 0 auto;
+    /* env(safe-area-inset-bottom) keeps clear of a phone's home bar. */
+    padding-bottom: max(32px, env(safe-area-inset-bottom));
+    font-family:
+      ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 16px; /* 16px or more stops phones from zooming in on focus */
+    line-height: 1.5;
+    color: rgba(196, 236, 255, 0.85);
+  }
+
+  /* A fixed height (5 lines), newest at the bottom: the area above (the network) never
+     changes size as output comes and goes. Older lines fade out at the top. */
+  .output {
+    height: 7.5em;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, transparent, black 2.5em);
+    font-size: 14px;
+  }
+
+  p {
+    flex-shrink: 0; /* keep each line's full height; extra lines overflow at the top */
+    margin: 0;
+    white-space: pre-wrap; /* keep the spaces that line up `help`, but still wrap */
+    overflow-wrap: anywhere;
+  }
+
+  .input {
+    color: rgba(196, 236, 255, 0.45);
+  }
+
+  .error {
+    color: rgba(255, 150, 130, 0.9);
+  }
+
+  form {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6em;
+    margin-top: 0.4em;
+    padding: 0.35em 0;
+    border-bottom: 1px solid rgba(90, 170, 255, 0.25);
+    transition: border-color 0.2s;
+  }
+
+  /* :focus-within = while anything inside (the input) has focus. */
+  form:focus-within {
+    border-color: rgba(90, 170, 255, 0.7);
+  }
+
+  .prompt {
+    color: rgb(47, 180, 255);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0; /* lets the input shrink on narrow screens instead of overflowing */
+    padding: 0;
+    border: 0;
+    outline: none; /* the underline above shows focus instead */
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    caret-color: rgb(47, 180, 255);
+  }
+
+  input::placeholder {
+    color: rgba(196, 236, 255, 0.25);
+  }
+
+  /* Hidden on screen, still read by screen readers. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
