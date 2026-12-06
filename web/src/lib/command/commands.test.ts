@@ -34,7 +34,7 @@ describe("runCommand", () => {
   it("adds the browser's own commands to the backend's help", async () => {
     const backend = fakeBackend({ kind: "output", lines: ["help    list the commands"] });
     const reply = await runCommand("HELP", backend);
-    expect(reply.lines[0]).toBe("help    list the commands");
+    expect(reply.lines.at(-1)).toBe("help    list the commands"); // help itself goes last
     expect(reply.lines.join("\n")).toContain("clear");
   });
 
@@ -85,10 +85,19 @@ describe("runCommand", () => {
     expect(backend.sent).toEqual(["todo buy milk"]);
   });
 
-  it("lists the browser's commands in help, including segments", async () => {
+  it("merges help into one list: segments first, help itself last", async () => {
+    const backend = fakeBackend({
+      kind: "output",
+      lines: ["help          list the commands", "status        check the backend", "todo [task]   add a task"],
+    });
+    const names = (await runCommand("help", backend)).lines.map((line) => line.slice(0, 14).trim());
+    expect(names).toEqual(["plans", "status", "todo [task]", "home, exit", "clear", "help"]);
+  });
+
+  it("treats exit like home", async () => {
     const backend = fakeBackend({ kind: "output", lines: [] });
-    const text = (await runCommand("help", backend)).lines.join("\n");
-    for (const name of ["plans", "home", "clear"]) expect(text).toContain(name);
+    expect((await runCommand("EXIT", backend)).navigate).toBe("home");
+    expect(backend.sent).toEqual([]);
   });
 });
 

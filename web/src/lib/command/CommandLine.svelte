@@ -23,8 +23,11 @@
     onnavigate?: (target: SegmentId | "home") => void;
     /** Called after each command has finished (it may have changed data on screen). */
     oncomplete?: () => void;
+    /** Keep the output to 5 lines (when panels are open, so it never covers them).
+     *  Otherwise up to 10 lines show, the extra ones rising into the space above. */
+    compact?: boolean;
   }
-  let { onsubmit, onnavigate, oncomplete }: Props = $props();
+  let { onsubmit, onnavigate, oncomplete, compact = false }: Props = $props();
 
   interface Line {
     id: number; // a stable key, so Svelte knows which line is which when the list changes
@@ -131,9 +134,10 @@
 
 <section class="command">
   <!-- role="log" + aria-live: screen readers announce new lines as they appear. -->
-  <div class="output" role="log" aria-live="polite">
-    <!-- {#each list as item (key)} repeats the markup per item; the key tracks identity. -->
-    {#each lines as line (line.id)}
+  <div class="log" class:compact role="log" aria-live="polite">
+    <!-- {#each list as item (key)} repeats the markup per item; the key tracks identity.
+         slice(-n) keeps the newest n lines: older ones fade away. -->
+    {#each lines.slice(compact ? -5 : -10) as line (line.id)}
       <!-- out:fade plays a fade-out *transition* when a line is removed, instead of it
            vanishing abruptly. ("in:" would animate it appearing; we don't.) -->
       <p class={line.kind} out:fade={{ duration: fadeMs }}>
@@ -182,14 +186,34 @@
 
   /* A fixed height (5 lines), newest at the bottom: the area above (the network) never
      changes size as output comes and goes. Older lines fade out at the top. */
-  .output {
+  /* A fixed height (5 lines) in the layout, newest at the bottom, so the network above
+     never changes size as output comes and goes. Longer output (up to 10 lines, e.g.
+     `help`) rises above that box into the empty space under the network: with
+     justify-content: flex-end, content taller than the box overflows at the top. */
+  /* (Named .log, not .output: each line carries its kind as a class, "output" among
+     them, and a shared name would give every line the box's styles.) */
+  .log {
     height: 7.5em;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    overflow: visible;
+    font-size: 14px;
+  }
+
+  /* Older lines fade in two steps. :nth-last-child(n + 6) matches the 6th-from-last line
+     and everything before it. */
+  .log p:nth-last-child(n + 6) {
+    opacity: 0.6;
+  }
+  .log p:nth-last-child(n + 9) {
+    opacity: 0.35;
+  }
+
+  /* With panels open: strictly 5 lines, the oldest fading out at the top edge. */
+  .log.compact {
     overflow: hidden;
     mask-image: linear-gradient(to bottom, transparent, black 2.5em);
-    font-size: 14px;
   }
 
   p {

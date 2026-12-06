@@ -67,7 +67,7 @@ Type into the command line under the network (`help` lists everything):
 |---|---|
 | `plans` | Opens your planner: the network turns to its node and three panels pop out: **tasks** (left), the **calendar** (top right) and the selected **day** (below it) |
 | `todo buy milk` | Adds a task without opening anything; `todo` alone lists open tasks |
-| `home` (or Escape) | Closes the panels |
+| `home` or `exit` (or Escape) | Closes the panels, back to the main page |
 | `status` | Checks the backend and the ML service |
 
 The planner saves to `backend/data/planner.json` in development (git ignores it) and to

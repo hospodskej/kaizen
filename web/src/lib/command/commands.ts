@@ -2,13 +2,13 @@
 //
 // Most commands run on the backend (POST /api/v1/commands, see api/http/backend.yaml):
 // that's where the system's knowledge lives. Commands that are purely about this screen
-// run here in the browser: `clear`, opening a segment (e.g. `plans`) and `home`.
+// run here in the browser: `clear`, opening a segment (e.g. `plans`) and `home`/`exit`.
 //
 // Like the other logic modules, this has no Svelte or DOM code. The backend comes in as
 // a parameter ("dependency injection"), so tests can pass a fake one and check replies.
 
 import { ApiError, type CommandReply } from "../api/client";
-import { SEGMENTS, type SegmentId } from "../segments/segments";
+import { SEGMENTS, isSegmentId, type SegmentId } from "../segments/segments";
 
 /** What to show for a command: lines of text, and how to show them. */
 export interface Reply {
@@ -27,38 +27,59 @@ export interface CommandDeps {
 }
 
 interface LocalCommand {
+  /** The names that run it: the first is the main one, the rest are aliases. */
+  names: string[];
   /** One line for `help`. */
   description: string;
   run: () => Reply;
 }
 
-// Commands handled in the browser. A *Record* maps keys to values: names to commands.
-// Every segment is one, generated from SEGMENTS (Object.fromEntries turns [key, value]
-// pairs into an object; the `...` *spread* copies its entries into this one).
-const LOCAL: Record<string, LocalCommand> = {
-  ...Object.fromEntries(
-    Object.values(SEGMENTS).map((segment) => [
-      segment.id,
-      {
-        description: segment.description,
-        run: (): Reply => ({ kind: "output", lines: [segment.greeting], navigate: segment.id }),
-      },
-    ]),
-  ),
-  home: {
-    description: "close the panels, back to the network",
+// Commands handled in the browser, in the order `help` lists them. Every segment is one,
+// generated from SEGMENTS; the `...` *spread* puts that list's items into this one.
+const LOCAL: LocalCommand[] = [
+  ...Object.values(SEGMENTS).map((segment) => ({
+    names: [segment.id],
+    description: segment.description,
+    run: (): Reply => ({ kind: "output", lines: [segment.greeting], navigate: segment.id }),
+  })),
+  {
+    names: ["home", "exit"],
+    description: "close the panels, back to the main page",
     run: () => ({ kind: "output", lines: ["home."], navigate: "home" }),
   },
-  clear: {
+  {
+    names: ["clear"],
     description: "clear this output",
     run: () => ({ kind: "output", lines: [], clear: true }),
   },
-};
+];
 
-/** The `help` lines for the local commands, in the same column layout as the backend's. */
-function localHelp(): string[] {
-  // Object.entries turns { a: 1 } into [["a", 1]]; padEnd lines the descriptions up.
-  return Object.entries(LOCAL).map(([name, cmd]) => `${name.padEnd(14)}${cmd.description}`);
+/** Finds a local command by any of its names. */
+function findLocal(name: string): LocalCommand | undefined {
+  return LOCAL.find((cmd) => cmd.names.includes(name));
+}
+
+/** One help line, in the same column layout as the backend's: "home, exit    close…". */
+function helpLine(cmd: LocalCommand): string {
+  return `${cmd.names.join(", ").padEnd(14)}${cmd.description}`;
+}
+
+/**
+ * The full `help`: the backend lists its commands, the browser knows its own; this merges
+ * them into one list, most useful first: segments, the backend's commands, home/exit,
+ * clear, and `help` itself last.
+ */
+function mergeHelp(backendLines: string[]): string[] {
+  const isHelpLine = (line: string) => line.startsWith("help ");
+  const isSegment = (cmd: LocalCommand) => isSegmentId(cmd.names[0] ?? "");
+  const segments = LOCAL.filter(isSegment);
+  const others = LOCAL.filter((cmd) => !isSegment(cmd));
+  return [
+    ...segments.map(helpLine),
+    ...backendLines.filter((line) => !isHelpLine(line)),
+    ...others.map(helpLine),
+    ...backendLines.filter(isHelpLine),
+  ];
 }
 
 function describeError(error: unknown): string {
@@ -77,17 +98,15 @@ export async function runCommand(input: string, deps: CommandDeps): Promise<Repl
   const name = (input.trim().split(/\s+/)[0] ?? "").toLowerCase();
   if (name === "") return { kind: "output", lines: [] };
 
-  // Object.hasOwn makes sure `name` is one of ours, not a built-in property such as
-  // "toString" that every object has.
-  const local = Object.hasOwn(LOCAL, name) ? LOCAL[name] : undefined;
+  const local = findLocal(name);
   if (local) return local.run();
 
   // try/catch: if anything inside `try` throws, `catch` handles it instead of the error
   // reaching the page.
   try {
     const reply = await deps.sendCommand(input.trim());
-    // The backend only knows its own commands; add the browser's to its help.
-    const lines = name === "help" ? [...reply.lines, ...localHelp()] : reply.lines;
+    // The backend only knows its own commands; merge the browser's into its help.
+    const lines = name === "help" ? mergeHelp(reply.lines) : reply.lines;
     return { kind: reply.kind, lines };
   } catch (error) {
     return { kind: "error", lines: [describeError(error)] };

@@ -48,6 +48,7 @@
     onsubmit={() => network?.burst()}
     onnavigate={navigate}
     oncomplete={() => planner?.refresh()}
+    compact={segment !== null}
   />
 </main>
 
