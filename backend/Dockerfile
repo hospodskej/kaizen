@@ -23,21 +23,14 @@ ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath \
     -ldflags "-s -w -X github.com/hospodskej/kaizen/backend/internal/version.Version=${VERSION}" \
     -o /out/kaizen-backend ./cmd/kaizen-backend
-# An empty folder for the planner's data. The final image has no shell to create it, so
-# it's made here and copied over below, owned by the image's unprivileged user.
-RUN mkdir -p /out/data
 
 # --- Stage 3: the final image: just the binary and the web files -------------------------
 # distroless has no shell or package manager: less to attack. "nonroot" runs as a normal user.
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=backend /out/kaizen-backend /kaizen-backend
 COPY --from=web /src/web/dist /web
-# --chown: owned by "nonroot" (user 65532). A Docker volume mounted on /data starts as a
-# copy of this folder, ownership included, so the server can write its data there.
-COPY --from=backend --chown=nonroot:nonroot /out/data /data
 ENV KAIZEN_ADDR=0.0.0.0:8080 \
     KAIZEN_WEB_DIR=/web \
-    KAIZEN_ML_URL=http://ml:8001 \
-    KAIZEN_DATA_DIR=/data
+    KAIZEN_ML_URL=http://ml:8001
 EXPOSE 8080
 ENTRYPOINT ["/kaizen-backend"]

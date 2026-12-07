@@ -12,12 +12,6 @@ import type { components } from "./schema";
 // Shorter names for the generated types.
 export type Health = components["schemas"]["Health"];
 export type CommandReply = components["schemas"]["CommandReply"];
-export type Task = components["schemas"]["Task"];
-export type NewTask = components["schemas"]["NewTask"];
-export type TaskUpdate = components["schemas"]["TaskUpdate"];
-export type PlannerEvent = components["schemas"]["Event"]; // "Event" is taken by the DOM
-export type NewEvent = components["schemas"]["NewEvent"];
-export type GoogleStatus = components["schemas"]["GoogleStatus"];
 
 // Thrown when the backend answers with an error status.
 export class ApiError extends Error {
@@ -76,60 +70,3 @@ export function getHealth(fetchImpl?: typeof fetch): Promise<Health> {
 export function sendCommand(input: string, fetchImpl?: typeof fetch): Promise<CommandReply> {
   return request<CommandReply>("POST", "/commands", { input }, fetchImpl);
 }
-
-// --- Planner (the /tasks and /events endpoints) -------------------------------------
-// encodeURIComponent makes an id safe to put in a URL path, whatever it contains.
-
-/** Every planner task. */
-export async function listTasks(fetchImpl?: typeof fetch): Promise<Task[]> {
-  const list = await request<{ tasks: Task[] }>("GET", "/tasks", undefined, fetchImpl);
-  return list.tasks;
-}
-
-export function createTask(task: NewTask, fetchImpl?: typeof fetch): Promise<Task> {
-  return request<Task>("POST", "/tasks", task, fetchImpl);
-}
-
-export function updateTask(id: string, changes: TaskUpdate, fetchImpl?: typeof fetch): Promise<Task> {
-  return request<Task>("PATCH", `/tasks/${encodeURIComponent(id)}`, changes, fetchImpl);
-}
-
-export function deleteTask(id: string, fetchImpl?: typeof fetch): Promise<void> {
-  return request<void>("DELETE", `/tasks/${encodeURIComponent(id)}`, undefined, fetchImpl);
-}
-
-/** Every calendar event, by date and time. */
-export async function listEvents(fetchImpl?: typeof fetch): Promise<PlannerEvent[]> {
-  const list = await request<{ events: PlannerEvent[] }>("GET", "/events", undefined, fetchImpl);
-  return list.events;
-}
-
-export function createEvent(event: NewEvent, fetchImpl?: typeof fetch): Promise<PlannerEvent> {
-  return request<PlannerEvent>("POST", "/events", event, fetchImpl);
-}
-
-export function deleteEvent(id: string, fetchImpl?: typeof fetch): Promise<void> {
-  return request<void>("DELETE", `/events/${encodeURIComponent(id)}`, undefined, fetchImpl);
-}
-
-// --- Google Calendar (the /google endpoints) ----------------------------------------
-
-/**
- * Where to send the browser to connect Google Calendar. It's a page navigation (a
- * link), not a fetch: the backend redirects on to Google's consent page.
- */
-export const GOOGLE_CONNECT_URL = `${BASE}/google/connect`;
-
-export function getGoogleStatus(fetchImpl?: typeof fetch): Promise<GoogleStatus> {
-  return request<GoogleStatus>("GET", "/google", undefined, fetchImpl);
-}
-
-/** Sync now; answers with the status afterwards. */
-export function syncGoogle(fetchImpl?: typeof fetch): Promise<GoogleStatus> {
-  return request<GoogleStatus>("POST", "/google/sync", {}, fetchImpl);
-}
-
-export function disconnectGoogle(fetchImpl?: typeof fetch): Promise<void> {
-  return request<void>("DELETE", "/google", undefined, fetchImpl);
-}
-

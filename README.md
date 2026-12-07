@@ -65,14 +65,13 @@ Type into the command line under the network (`help` lists everything):
 
 | Command | Does |
 |---|---|
-| `plans` | Opens your planner: the network turns to its node and three panels pop out: **tasks** (left), the **calendar** (top right) and the selected **day** (below it) |
-| `todo buy milk` | Adds a task without opening anything; `todo` alone lists open tasks |
-| `home` or `exit` (or Escape) | Closes the panels, back to the main page |
 | `status` | Checks the backend and the ML service |
-| `google` / `google sync` | Google Calendar's status / sync it now (setup: **[docs/google-calendar.md](docs/google-calendar.md)**) |
+| `clear` | Clears the output (it also fades by itself after 30 seconds) |
+| Up / Down | Steps through the commands you typed before |
 
-The planner saves to `backend/data/planner.json` in development (git ignores it) and to
-the `kaizen-data` volume in Docker.
+Segments (parts of Kaizen with their own panels, opened by name, closed with `home`,
+`exit` or Escape) are coming: the network already turns to a segment's node and its
+panels pop out of it, see `web/src/lib/segments/`.
 
 ## Docker
 

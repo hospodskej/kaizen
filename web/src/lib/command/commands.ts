@@ -2,13 +2,13 @@
 //
 // Most commands run on the backend (POST /api/v1/commands, see api/http/backend.yaml):
 // that's where the system's knowledge lives. Commands that are purely about this screen
-// run here in the browser: `clear`, opening a segment (e.g. `plans`) and `home`/`exit`.
+// run here in the browser: `clear`, opening a segment and `home`/`exit`.
 //
 // Like the other logic modules, this has no Svelte or DOM code. The backend comes in as
 // a parameter ("dependency injection"), so tests can pass a fake one and check replies.
 
 import { ApiError, type CommandReply } from "../api/client";
-import { SEGMENTS, isSegmentId, type SegmentId } from "../segments/segments";
+import { SEGMENTS, isSegmentId, type Segment, type SegmentId } from "../segments/segments";
 
 /** What to show for a command: lines of text, and how to show them. */
 export interface Reply {
@@ -37,7 +37,9 @@ interface LocalCommand {
 // Commands handled in the browser, in the order `help` lists them. Every segment is one,
 // generated from SEGMENTS; the `...` *spread* puts that list's items into this one.
 const LOCAL: LocalCommand[] = [
-  ...Object.values(SEGMENTS).map((segment) => ({
+  // (Object.values<Segment> states the values' type: TypeScript can't infer it from a
+  // Record that has no keys yet.)
+  ...Object.values<Segment>(SEGMENTS).map((segment) => ({
     names: [segment.id],
     description: segment.description,
     run: (): Reply => ({ kind: "output", lines: [segment.greeting], navigate: segment.id }),
@@ -94,7 +96,7 @@ function describeError(error: unknown): string {
  * Always resolves to a Reply, even when the backend fails, so the caller only displays.
  */
 export async function runCommand(input: string, deps: CommandDeps): Promise<Reply> {
-  // The command's name is the first word ("todo buy milk" → "todo").
+  // The command's name is the first word ("note buy milk" → "note").
   const name = (input.trim().split(/\s+/)[0] ?? "").toLowerCase();
   if (name === "") return { kind: "output", lines: [] };
 

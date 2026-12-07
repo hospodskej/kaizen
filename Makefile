@@ -25,7 +25,7 @@ dev-web: ## Web app with live reload on http://localhost:5173
 
 dev-backend: ## Go backend on http://127.0.0.1:8080 (reads deploy/.env if present)
 	@# set -a exports every variable the next lines define; ". file" runs the file's
-	@# KEY=value lines, so deploy/.env's settings (e.g. Google's) reach the backend.
+	@# KEY=value lines, so deploy/.env's settings reach the backend.
 	cd backend && set -a && { [ ! -f ../deploy/.env ] || . ../deploy/.env; } && set +a && \
 		go run ./cmd/kaizen-backend
 

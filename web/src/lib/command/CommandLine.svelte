@@ -21,13 +21,11 @@
     /** Called when a command opens a segment, or with "home" to close it. Escape on an
      *  empty command line also asks to go home. */
     onnavigate?: (target: SegmentId | "home") => void;
-    /** Called after each command has finished (it may have changed data on screen). */
-    oncomplete?: () => void;
     /** Keep the output to 5 lines (when panels are open, so it never covers them).
      *  Otherwise up to 10 lines show, the extra ones rising into the space above. */
     compact?: boolean;
   }
-  let { onsubmit, onnavigate, oncomplete, compact = false }: Props = $props();
+  let { onsubmit, onnavigate, compact = false }: Props = $props();
 
   interface Line {
     id: number; // a stable key, so Svelte knows which line is which when the list changes
@@ -51,14 +49,6 @@
     const added = texts.map((text) => ({ id: nextId++, kind, text, shownAt }));
     // [...a, ...b] (*spread*) builds a new array from both; slice(-n) keeps the last n.
     lines = [...lines, ...added].slice(-MAX_LINES);
-  }
-
-  /**
-   * Show a message without a command being typed, e.g. the result of connecting Google
-   * Calendar. Exported, so the page can call it through bind:this.
-   */
-  export function announce(kind: "output" | "error", text: string): void {
-    show(kind, [text]);
   }
 
   // Commands run one after another, in the order typed, even if one has to wait for the
@@ -88,7 +78,6 @@
     } catch {
       show("error", ["something went wrong running that command"]);
     }
-    oncomplete?.();
   }
 
   // Up/Down browse the history. Escape clears the line, or on an empty line goes home.
@@ -104,7 +93,7 @@
   }
 
   // Typing anywhere on the page goes to the command line, like a terminal.
-  // But not while you're using something else that takes keys (a planner text field, or
+  // But not while you're using something else that takes keys (a text field in a panel, or
   // Space on a check box or button): that key press belongs to it.
   function onWindowKeydown(event: KeyboardEvent): void {
     const typing = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -176,7 +165,7 @@
 
 <style>
   .command {
-    /* Above the planner's layer (z-index 1), so the command line stays usable when
+    /* Above a segment's panels (z-index 1), so the command line stays usable when
        panels are open. z-index only works on positioned elements, hence relative. */
     position: relative;
     z-index: 2;

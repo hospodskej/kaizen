@@ -7,13 +7,9 @@ package commands
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/hospodskej/kaizen/backend/internal/calsync"
-	"github.com/hospodskej/kaizen/backend/internal/planner"
 )
 
 // Kind says how the web app should show a reply.
@@ -43,24 +39,10 @@ type MLHealthChecker interface {
 	Health(ctx context.Context) error
 }
 
-// TaskBook is what the todo command needs from the planner. planner.Store satisfies it;
-// tests pass a fake.
-type TaskBook interface {
-	Tasks() []planner.Task
-	AddTask(planner.NewTask) (planner.Task, error)
-}
-
-// Syncer is what the google command needs from the Google Calendar sync
-// (calsync.Service has it).
-type Syncer interface {
-	Status() calsync.Status
-	Sync(ctx context.Context) error
-}
-
 // command is one entry in the registry: what `help` says about it, and what it does.
 // Lowercase = unexported: only this package can see it.
 type command struct {
-	usage       string // how to call it, for help: "todo [task]"
+	usage       string // how to call it, for help: "status", or later e.g. "note [text]"
 	description string
 	// run is a *function-typed field*: it holds a function, called like c.run(ctx, args).
 	// args is whatever was typed after the command's name, trimmed ("" if nothing).
@@ -71,22 +53,18 @@ type command struct {
 type Runner struct {
 	version  string
 	ml       MLHealthChecker
-	tasks    TaskBook           // nil when there's no planner (some tests)
-	sync     Syncer             // nil when there's no calendar sync
 	commands map[string]command // a *map*: name → command, for quick lookup
 	names    []string           // registration order, so `help` lists them predictably
 }
 
 // NewRunner creates a Runner with every command registered. It returns a *pointer*
 // (*Runner): one shared Runner instead of copies of it.
-func NewRunner(version string, ml MLHealthChecker, tasks TaskBook, sync Syncer) *Runner {
-	r := &Runner{version: version, ml: ml, tasks: tasks, sync: sync, commands: map[string]command{}}
+func NewRunner(version string, ml MLHealthChecker) *Runner {
+	r := &Runner{version: version, ml: ml, commands: map[string]command{}}
 	// r.help is a *method value*: the method bound to this particular r, usable like
 	// any other function.
 	r.add("help", "help", "list the commands", r.help)
 	r.add("status", "status", "check the backend and the services behind it", r.status)
-	r.add("todo", "todo [task]", "add a task to the planner, or list open tasks", r.todo)
-	r.add("google", "google [sync]", "Google Calendar's status, or sync it now", r.google)
 	return r
 }
 
@@ -102,7 +80,7 @@ func (r *Runner) add(name, usage, description string, run func(context.Context, 
 // caller just sends it on.
 func (r *Runner) Run(ctx context.Context, input string) Reply {
 	trimmed := strings.TrimSpace(input)
-	// strings.Cut splits at the first space: "todo buy milk" → "todo", "buy milk", true.
+	// strings.Cut splits at the first space: "note buy milk" → "note", "buy milk", true.
 	name, args, _ := strings.Cut(trimmed, " ")
 	// The "comma ok" idiom: looking up a map key gives the value and whether it existed.
 	cmd, ok := r.commands[strings.ToLower(name)]
@@ -138,97 +116,4 @@ func (r *Runner) status(ctx context.Context, _ string) Reply {
 	}
 	line := fmt.Sprintf("backend %s · version %s · ml %s", overall, r.version, ml)
 	return Reply{Kind: Output, Lines: []string{line}}
-}
-
-// todo adds its argument as a planner task ("todo book the dentist"), or with no
-// argument lists the open tasks.
-func (r *Runner) todo(_ context.Context, args string) Reply {
-	if r.tasks == nil {
-		return Reply{Kind: Error, Lines: []string{"the planner isn't available"}}
-	}
-	if args == "" {
-		return r.openTasks()
-	}
-	task, err := r.tasks.AddTask(planner.NewTask{Title: args})
-	if err != nil {
-		// Bad input and a full planner are the user's to fix: say why. Anything else
-		// (a disk error) stays vague here; the HTTP layer logs such errors in full.
-		if errors.Is(err, planner.ErrInvalid) || errors.Is(err, planner.ErrLimit) {
-			return Reply{Kind: Error, Lines: []string{err.Error()}}
-		}
-		return Reply{Kind: Error, Lines: []string{"could not save the task"}}
-	}
-	return Reply{Kind: Output, Lines: []string{"added to your tasks: " + task.Title}}
-}
-
-// maxListed caps how many tasks `todo` prints, to keep the command line's output short.
-const maxListed = 5
-
-// openTasks lists up to maxListed open tasks, oldest first.
-func (r *Runner) openTasks() Reply {
-	var open []planner.Task // declared without a value: a nil slice, which append handles
-	for _, t := range r.tasks.Tasks() {
-		if !t.Done {
-			open = append(open, t)
-		}
-	}
-	if len(open) == 0 {
-		return Reply{Kind: Output, Lines: []string{"no open tasks. Add one: todo <task>"}}
-	}
-	lines := []string{fmt.Sprintf("%d open task(s):", len(open))}
-	for i, t := range open {
-		if i == maxListed {
-			lines = append(lines, fmt.Sprintf("…and %d more. Type plans to see them all.", len(open)-maxListed))
-			break // leave the loop early
-		}
-		line := "· " + t.Title
-		if t.Due != "" {
-			line += " (due " + t.Due + ")"
-		}
-		lines = append(lines, line)
-	}
-	return Reply{Kind: Output, Lines: lines}
-}
-
-// google reports the Google Calendar connection, or with "sync" syncs it right away.
-func (r *Runner) google(ctx context.Context, args string) Reply {
-	if r.sync == nil || !r.sync.Status().Configured {
-		return Reply{Kind: Error, Lines: []string{"Google Calendar isn't set up yet: see docs/google-calendar.md"}}
-	}
-	if !r.sync.Status().Connected {
-		return Reply{Kind: Output, Lines: []string{"Google Calendar isn't connected. Type plans, then Connect in the calendar."}}
-	}
-	switch strings.ToLower(args) {
-	case "":
-	case "sync":
-		if err := r.sync.Sync(ctx); err != nil {
-			return Reply{Kind: Error, Lines: []string{"sync failed: Google Calendar couldn't be reached. Try again later."}}
-		}
-	default:
-		return Reply{Kind: Error, Lines: []string{`try "google" or "google sync"`}}
-	}
-
-	st := r.sync.Status()
-	line := "Google Calendar connected"
-	if st.LastSync != nil {
-		line += " · synced " + ago(time.Since(*st.LastSync))
-	}
-	if st.Error != "" {
-		return Reply{Kind: Error, Lines: []string{line, "problem: " + st.Error}}
-	}
-	return Reply{Kind: Output, Lines: []string{line}}
-}
-
-// ago describes a duration the way people say it: "just now", "3 min ago", "2 h ago".
-func ago(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return "just now"
-	case d < time.Hour:
-		return fmt.Sprintf("%d min ago", int(d.Minutes()))
-	case d < 24*time.Hour:
-		return fmt.Sprintf("%d h ago", int(d.Hours()))
-	default:
-		return fmt.Sprintf("%d days ago", int(d.Hours()/24))
-	}
 }

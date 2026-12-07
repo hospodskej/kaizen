@@ -70,28 +70,25 @@ describe("runCommand", () => {
     expect(backend.sent).toEqual([]);
   });
 
-  it("opens a segment, and goes home, in the browser", async () => {
+  it("goes home in the browser", async () => {
     const backend = fakeBackend({ kind: "output", lines: [] });
-    const plans = await runCommand(" Plans ", backend);
-    expect(plans.navigate).toBe("plans");
-    expect(plans.lines[0]).toContain("home"); // tells you how to close it
-    expect((await runCommand("home", backend)).navigate).toBe("home");
-    expect(backend.sent).toEqual([]); // neither reached the backend
+    expect((await runCommand(" Home ", backend)).navigate).toBe("home");
+    expect(backend.sent).toEqual([]); // it never reached the backend
   });
 
   it("sends commands with arguments to the backend whole", async () => {
-    const backend = fakeBackend({ kind: "output", lines: ["added to your tasks: buy milk"] });
-    await runCommand("todo buy milk", backend);
-    expect(backend.sent).toEqual(["todo buy milk"]);
+    const backend = fakeBackend({ kind: "output", lines: ["noted: buy milk"] });
+    await runCommand("note buy milk", backend);
+    expect(backend.sent).toEqual(["note buy milk"]);
   });
 
-  it("merges help into one list: segments first, help itself last", async () => {
+  it("merges help into one list: segments first (none yet), help itself last", async () => {
     const backend = fakeBackend({
       kind: "output",
-      lines: ["help          list the commands", "status        check the backend", "todo [task]   add a task"],
+      lines: ["help          list the commands", "status        check the backend"],
     });
     const names = (await runCommand("help", backend)).lines.map((line) => line.slice(0, 14).trim());
-    expect(names).toEqual(["plans", "status", "todo [task]", "home, exit", "clear", "help"]);
+    expect(names).toEqual(["status", "home, exit", "clear", "help"]);
   });
 
   it("treats exit like home", async () => {

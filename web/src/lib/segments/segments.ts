@@ -6,9 +6,14 @@
 
 import type { Focus } from "../network/camera";
 
-// A *union of string literals*: SegmentId can only ever be one of these exact strings,
-// and TypeScript checks every use. Add new segments' ids here.
-export type SegmentId = "plans";
+// The segments' ids, as a *union of string literals*: SegmentId can only be one of these
+// exact strings, and TypeScript checks every use. Add new segments' ids here, e.g.
+//   export type SegmentId = "notes" | "health";
+//
+// There are none right now: the planner was the first, and was set aside (git tag
+// planner-v1 has it). `never` is the empty union, "no value at all", so until a segment
+// exists, the code that opens one type-checks but can never run.
+export type SegmentId = never;
 
 export interface Segment extends Focus {
   id: SegmentId;
@@ -23,13 +28,14 @@ export interface Segment extends Focus {
  * segments should point different ways so their nodes are spread around the sphere.
  */
 export const SEGMENTS: Record<SegmentId, Segment> = {
-  plans: {
-    id: "plans",
-    label: "PLANS",
-    direction: [0.75, -0.15, 0.6],
-    description: "open your planner: tasks, calendar, the day ahead",
-    greeting: "planner open. Type home to close it.",
-  },
+  // An entry looks like this (direction: see above; label: shown next to the node):
+  //   notes: {
+  //     id: "notes",
+  //     label: "NOTES",
+  //     direction: [0.75, -0.15, 0.6],
+  //     description: "open your notes",
+  //     greeting: "notes open. Type home to close them.",
+  //   },
 };
 
 /**

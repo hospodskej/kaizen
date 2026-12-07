@@ -15,13 +15,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hospodskej/kaizen/backend/internal/calsync"
 	"github.com/hospodskej/kaizen/backend/internal/config"
-	"github.com/hospodskej/kaizen/backend/internal/google"
 	"github.com/hospodskej/kaizen/backend/internal/healthcheck"
 	"github.com/hospodskej/kaizen/backend/internal/httpapi"
 	"github.com/hospodskej/kaizen/backend/internal/mlclient"
-	"github.com/hospodskej/kaizen/backend/internal/planner"
 	"github.com/hospodskej/kaizen/backend/internal/version"
 )
 
@@ -57,33 +54,10 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
-	// Load the planner's saved data. A corrupt file stops startup with a clear message
-	// rather than being overwritten (see planner.Open).
-	store, err := planner.Open(cfg.DataDir)
-	if err != nil {
-		return err
-	}
-
-	// Google Calendar: the connection (it loads a saved sign-in, if any) and the sync
-	// service on top of the planner. Without a client id and secret it simply stays
-	// "not set up" and the planner works locally.
-	googleConn, err := google.NewConnection(google.Config{
-		ClientID:     cfg.GoogleClientID,
-		ClientSecret: cfg.GoogleClientSecret,
-		RedirectURL:  cfg.GoogleRedirectURL,
-	}, cfg.DataDir)
-	if err != nil {
-		return err
-	}
-	calendar := calsync.New(store, googleConn)
-
 	handler := httpapi.NewHandler(httpapi.Deps{
-		Version:  version.Version,
-		ML:       mlclient.New(cfg.MLURL),
-		WebDir:   cfg.WebDir,
-		Planner:  store,
-		Calendar: calendar,
-		Google:   googleConn,
+		Version: version.Version,
+		ML:      mlclient.New(cfg.MLURL),
+		WebDir:  cfg.WebDir,
 	})
 
 	srv := &http.Server{
@@ -104,17 +78,13 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Sync with Google Calendar every few minutes, in the background, until shutdown
-	// cancels ctx. (It does nothing while Google isn't connected.)
-	go calendar.Run(ctx)
-
 	// A *goroutine* (go func...) runs concurrently with the rest of the program. The
 	// server blocks while serving, so it runs in its own goroutine; errors come back over
 	// a *channel* (chan), Go's built-in way for goroutines to communicate.
 	serverErr := make(chan error, 1)
 	go func() {
 		logger.Info("backend listening", "addr", cfg.Addr, "version", version.Version,
-			"ml_url", cfg.MLURL, "web_dir", cfg.WebDir, "data_dir", cfg.DataDir)
+			"ml_url", cfg.MLURL, "web_dir", cfg.WebDir)
 		serverErr <- srv.ListenAndServe()
 	}()
 

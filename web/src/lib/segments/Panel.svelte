@@ -18,7 +18,7 @@
     origin: { x: number; y: number } | null;
     /** Milliseconds to wait before popping out, so panels appear one after another. */
     delay?: number;
-    /** Where it sits in the planner's grid layout (a CSS grid-area name). */
+    /** Where it sits in its segment's grid layout (a CSS grid-area name). */
     area: string;
     /** A *snippet* is a reusable piece of markup passed in by the parent. `children` is
      *  whatever is written between <Panel> and </Panel>. */
@@ -46,7 +46,7 @@
 
 <style>
   .panel {
-    pointer-events: auto; /* the planner's overlay lets clicks through; panels catch them */
+    pointer-events: auto; /* the segment's overlay lets clicks through; panels catch them */
     position: relative;
     display: flex;
     flex-direction: column;

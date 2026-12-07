@@ -8,68 +8,39 @@
   As the app grows, this is where pages and layout will be composed.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
   import CommandLine from "./lib/command/CommandLine.svelte";
   import NeuralNetwork from "./lib/network/NeuralNetwork.svelte";
-  import { googleReturn } from "./lib/planner/google";
-  import Planner from "./lib/planner/Planner.svelte";
   import { SEGMENTS, type SegmentId } from "./lib/segments/segments";
 
   // bind:this below stores the components here, so we can call their exported functions.
   // ReturnType<typeof NeuralNetwork> is "whatever the component gives back": its exports.
   let network: ReturnType<typeof NeuralNetwork> | undefined = $state();
-  let planner: ReturnType<typeof Planner> | undefined = $state();
-  let commandLine: ReturnType<typeof CommandLine> | undefined = $state();
 
-  // Which segment is open (null = home: just the network), and whether its node has
-  // arrived at the front, so its panels can pop out of it.
+  // Which segment is open (null = home: just the network).
   let segment: SegmentId | null = $state(null);
-  let arrived = $state(false);
-  let origin: { x: number; y: number } | null = $state(null);
 
   function navigate(target: SegmentId | "home"): void {
     const next = target === "home" ? null : target;
     if (next === segment) return; // already there
     segment = next;
-    arrived = false; // panels close now; they reopen once the network has turned
   }
 
-  // Coming back from connecting Google Calendar, the address ends in ?google=…: say how
-  // it went, remove it from the address (history.replaceState changes the URL without
-  // reloading), and after a successful connect open the planner.
-  onMount(() => {
-    const result = googleReturn(window.location.search);
-    if (!result) return;
-    window.history.replaceState(null, "", window.location.pathname);
-    commandLine?.announce(result.kind, result.text);
-    if (result.openPlanner) navigate("plans");
-  });
-
-  // Called by the network when the segment's node is in place.
-  function onFocused(): void {
-    origin = network?.focusPoint() ?? null;
-    arrived = true;
-  }
+  // Adding the first segment's panels (see segments.ts and lib/segments/Panel.svelte):
+  //  1. keep `let arrived = $state(false)` and `let origin = $state(null)`; set arrived to
+  //     false in navigate(), so panels close while the network turns;
+  //  2. pass onfocused={() => { origin = network?.focusPoint() ?? null; arrived = true; }}
+  //     to <NeuralNetwork>: it's called once the segment's node faces you;
+  //  3. render them after </main>: {#if segment === "notes" && arrived}<Notes {origin} />{/if}
+  //     (they pop out of `origin`, the node's position on screen).
 </script>
 
 <main class="layout" class:open={segment !== null}>
   <div class="stage">
-    <NeuralNetwork bind:this={network} focus={segment ? SEGMENTS[segment] : null} onfocused={onFocused} />
+    <NeuralNetwork bind:this={network} focus={segment ? SEGMENTS[segment] : null} />
   </div>
-  <!-- Every command sends a burst of signals through the network; afterwards an open
-       planner reloads, in case the command changed it (e.g. `todo …`). -->
-  <CommandLine
-    bind:this={commandLine}
-    onsubmit={() => network?.burst()}
-    onnavigate={navigate}
-    oncomplete={() => planner?.refresh()}
-    compact={segment !== null}
-  />
+  <!-- Every command sends a burst of signals through the network. -->
+  <CommandLine onsubmit={() => network?.burst()} onnavigate={navigate} compact={segment !== null} />
 </main>
-
-{#if segment === "plans" && arrived}
-  <Planner bind:this={planner} {origin} />
-{/if}
 
 <style>
   /* A column: the network above, the command line right below it, the pair centred. */
@@ -81,7 +52,7 @@
   }
 
   /* On phones, while a segment is open, its panels fill the screen above the command
-     line: pin the command line to the bottom so they meet exactly (see Planner.svelte). */
+     line: pin the command line to the bottom so they meet exactly. */
   @media (max-width: 899px) {
     .layout.open {
       justify-content: flex-end;
