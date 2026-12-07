@@ -10,9 +10,9 @@ import type { Focus } from "../network/camera";
 // exact strings, and TypeScript checks every use. Add new segments' ids here, e.g.
 //   export type SegmentId = "notes" | "health";
 //
-// There are none right now: the planner was the first, and was set aside (git tag
-// planner-v1 has it). `never` is the empty union, "no value at all", so until a segment
-// exists, the code that opens one type-checks but can never run.
+// There are none right now: the planner was the first, and was set aside (commit 76fc657
+// is the last one with it). `never` is the empty union, "no value at all", so until a
+// segment exists, the code that opens one type-checks but can never run.
 export type SegmentId = never;
 
 export interface Segment extends Focus {
